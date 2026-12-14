@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ปัดช้อป | PadShop</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;
+ font-family:Arial,sans-serif;
+ background:#111;
+ color:white;
+}
+main{
+ max-width:480px;
+ margin:auto;
+ height:100dvh;
+ position:relative;
+ overflow:hidden;
+}
+header{
+ position:absolute;
+ top:0;
+ width:100%;
+ padding:20px;
+ display:flex;
+ justify-content:space-between;
+ align-items:center;
+ z-index:5;
+ background:linear-gradient(#0009,transparent);
+}
+.logo{font-size:26px;font-weight:bold}
+.badge{
+ background:#0007;
+ padding:8px 14px;
+ border-radius:25px;
+ font-size:13px;
+}
+#feed{
+ height:calc(100dvh - 72px);
+ overflow-y:auto;
+ scroll-snap-type:y mandatory;
+ scrollbar-width:none;
+}
+article{
+ height:100%;
+ position:relative;
+ scroll-snap-align:start;
+ background:linear-gradient(150deg,#315b32,#c68b35);
+}
+article img{
+ width:100%;
+ height:100%;
+ object-fit:cover;
+}
+.info{
+ position:absolute;
+ bottom:0;
+ width:100%;
+ padding:80px 15px 18px;
+ background:linear-gradient(transparent,#000b);
+}
+.product{
+ background:white;
+ color:#222;
+ border-radius:18px;
+ padding:15px;
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ gap:8px;
+}
+.price{
+ color:#fa4b42;
+ font-size:25px;
+ font-weight:bold;
+}
+button{
+ background:#fa4b42;
+ color:white;
+ border:0;
+ padding:13px 16px;
+ border-radius:14px;
+ font-size:16px;
+ cursor:pointer;
+}
+nav{
+ height:72px;
+ display:flex;
+ justify-content:space-around;
+ align-items:center;
+ background:#111;
+}
+nav button{
+ background:none;
+ padding:4px;
+ font-size:12px;
+}
+nav span{
+ font-size:25px;
+ display:block;
+}
+.plus{
+ background:#fa4b42;
+ font-size:32px;
+ width:48px;
+ border-radius:15px;
+}
+.home{color:#fa4b42}
+.like{
+ position:absolute;
+ right:12px;
+ bottom:190px;
+ background:transparent;
+ font-size:42px;
+ text-shadow:0 1px 5px #333;
+}
+dialog{
+ width:90%;
+ max-width:430px;
+ border:0;
+ border-radius:24px;
+ padding:24px;
+ color:#282128;
+}
+dialog::backdrop{background:#0009}
+input{
+ width:100%;
+ padding:14px;
+ border:1px solid #ddd;
+ border-radius:12px;
+ margin:10px 0;
+ font-size:16px;
+}
+.close{
+ float:right;
+ background:#fff0ed;
+ color:#fa4b42;
+}
+#message{
+ position:absolute;
+ bottom:180px;
+ left:50%;
+ transform:translateX(-50%);
+ background:#222e;
+ padding:12px;
+ border-radius:15px;
+ z-index:8;
+ white-space:nowrap;
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="logo">🛍️ ปัดช้อป</div>
+<div class="badge">บัญชีทดลอง</div>
+</header>
+
+<div id="feed"></div>
+
+<nav>
+<button class="home" onclick="goHome()">
+<span>⌂</span>หน้าแรก
+</button>
+<button onclick="showLikes()">
+<span>♡</span>ถูกใจ
+</button>
+<button class="plus" onclick="upload()">+</button>
+<button onclick="showCart()">
+<span>🛒</span>ตะกร้า
+</button>
+<button onclick="orders()">
+<span>▤</span>คำสั่งซื้อ
+</button>
+<button onclick="profile()">
+<span>♙</span>ฉัน
+</button>
+</nav>
+
+<div id="message" hidden></div>
+
+<dialog id="popup">
+<button class="close" onclick="popup.close()">✕</button>
+<div id="content"></div>
+</dialog>
+</main>
+
+<script>
+const products=[
+{name:"มะม่วงน้ำดอกไม้",shop:"สวนมะม่วงบ้านเรา",price:159,
+image:"https://images.unsplash.com/photo-1553279768-865429fa0078?w=900"},
+{name:"ส้มสดจากสวน",shop:"สวนผลไม้ไทย",price:129,
+image:"https://images.unsplash.com/photo-1611080626919-7cf5a9dbab5b?w=900"},
+{name:"สตรอว์เบอร์รีสด",shop:"ฟาร์มผลไม้",price:199,
+image:"https://images.unsplash.com/photo-1464965911861-746a04b4bca6?w=900"}
+];
+
+const feed=document.getElementById("feed");
+const popup=document.getElementById("popup");
+const content=document.getElementById("content");
+let cart=JSON.parse(localStorage.getItem("padCart")||"[]");
+let likes=JSON.parse(localStorage.getItem("padLikes")||"[]");
+let timer;
+
+function render(){
+feed.innerHTML=products.map((p,i)=>`
+<article>
+<img src="${p.image}" alt="${p.name}"
+onerror="this.style.display='none'">
+<button class="like" onclick="like(${i},this)">
+${likes.includes(i)?"❤️":"♡"}
+</button>
+<div class="info">
+<h2>${p.shop}</h2>
+<div class="product">
+<div>
+<b>${p.name}</b>
+<div class="price">฿${p.price}</div>
+</div>
+<button onclick="add(${i})">ใส่ตะกร้า</button>
+</div>
+</div>
+</article>`).join("");
+}
+
+function toast(text){
+const m=document.getElementById("message");
+m.textContent=text;
+m.hidden=false;
+clearTimeout(timer);
+timer=setTimeout(()=>m.hidden=true,1800);
+}
+
+function goHome(){
+feed.scrollTo({top:0,behavior:"smooth"});
+}
+
+function modal(html){
+content.innerHTML=html;
+if(!popup.open)popup.showModal();
+}
+
+function like(i,el){
+if(likes.includes(i)){
+likes=likes.filter(x=>x!==i);
+el.textContent="♡";
+}else{
+likes.push(i);
+el.textContent="❤️";
+}
+localStorage.setItem("padLikes",JSON.stringify(likes));
+}
+
+function showLikes(){
+modal("<h2>สินค้าที่ถูกใจ</h2>"+
+(likes.map(i=>`<p>${products[i].name}
+ ฿${products[i].price}</p>`).join("")||
+"<p>ยังไม่มีสินค้าที่ถูกใจ</p>"));
+}
+
+function add(i){
+cart.push(i);
+localStorage.setItem("padCart",JSON.stringify(cart));
+toast("เพิ่มลงตะกร้าแล้ว");
+}
+
+function showCart(){
+let total=cart.reduce((a,i)=>a+products[i].price,0);
+modal("<h2>ตะกร้าของฉัน</h2>"+
+(cart.map((i,n)=>`<p>${products[i].name}
+ ฿${products[i].price}
+<button onclick="removeItem(${n})">ลบ</button></p>`).join("")||
+"<p>ตะกร้ายังว่างอยู่</p>")+
+`<h3>รวม ฿${total}</h3>`);
+}
+
+function removeItem(n){
+cart.splice(n,1);
+localStorage.setItem("padCart",JSON.stringify(cart));
+showCart();
+}
+
+function profile(){
+modal(`<h2>โปรไฟล์ของฉัน</h2>
+<p>ชื่อโปรไฟล์</p>
+<input id="username" placeholder="กรอกชื่อโปรไฟล์">
+<button onclick="saveProfile()">บันทึกโปรไฟล์</button>
+<p>ข้อมูลทดลองเก็บไว้ในเบราว์เซอร์นี้</p>`);
+document.getElementById("username").value=
+localStorage.getItem("padName")||
+"ฟาร์มหอยเชอรี่สีทองสระแก้ว";
+}
+
+function saveProfile(){
+let name=document.getElementById("username").value.trim();
+if(!name)return;
+localStorage.setItem("padName",name);
+popup.close();
+toast("บันทึกโปรไฟล์แล้ว");
+}
+
+function upload(){
+modal(`<h2>ลงคลิปใหม่</h2>
+<input type="file" accept="video/*" onchange="preview(this)">
+<video id="video" controls playsinline
+style="width:100%;max-height:45vh"></video>
+<p>ทดลองดูคลิปจากมือถือ ยังไม่ได้เผยแพร่</p>`);
+}
+
+function preview(input){
+if(input.files[0]){
+document.getElementById("video").src=
+URL.createObjectURL(input.files[0]);
+}
+}
+
+function orders(){
+modal("<h2>คำสั่งซื้อ</h2><p>ยังไม่มีคำสั่งซื้อ</p>");
+}
+render();
+</script>
+</body>
+  </html>
