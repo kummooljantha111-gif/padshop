@@ -54,7 +54,7 @@
 
         try {
           const result = register
-            ? await client.auth.signUp({ email, password })
+            ? await client.auth.signUp({ email, password ,options: { emailRedirectTo: "https://kummooljantha111-gif.github.io/padshop/" },})
             : await client.auth.signInWithPassword({
                 email, password
               });
@@ -70,7 +70,7 @@
           }
 
           await openProfile();
-        } catch (error) {
+        } optionsns (error) {
           message("เชื่อมต่อไม่ได้ กรุณาลองใหม่");
         } finally {
           button.disabled = false;
