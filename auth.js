@@ -70,7 +70,7 @@
           }
 
           await openProfile();
-        } optionsns (error) {
+        } catch (error) {
           message("เชื่อมต่อไม่ได้ กรุณาลองใหม่");
         } finally {
           button.disabled = false;
