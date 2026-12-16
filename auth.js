@@ -242,52 +242,112 @@
       }finally{posting=btn.disabled=file.disabled=cap.disabled=close.disabled=false}
     };
   };
+  const style=document.createElement('style');
+  style.textContent=`
+  #feed .padClip{height:100%;position:relative;background:#090909;overflow:hidden;scroll-snap-stop:always;isolation:isolate}
+  .padClip video,.padClip .tap{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+  .padClip .tap{border-radius:0;background:transparent;display:grid;place-items:center}
+  .padClip .tap span,.padClip .sound{background:#151515bc;color:white;border-radius:32px;padding:10px 16px;font:600 15px/1.6 sans-serif}
+  .padClip .sound{position:absolute;right:14px;top:84px;border:1px solid #ffffff50}
+  .padClip .details{position:absolute;bottom:0;width:100%;padding:70px 18px 18px;background:linear-gradient(transparent,#000d);pointer-events:none;color:white;text-shadow:0 1px 4px #000}
+  .padClip .details strong{font-size:17px}
+  .padClip small{margin-left:10px;color:#eee}
+  .padClip .desc{pointer-events:auto;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;white-space:pre-wrap;margin-top:6px;font:16px/1.5 sans-serif}
+  .padClip .desc.expanded{display:block;max-height:32vh;overflow:auto;overscroll-behavior:contain}
+  .padClip .more{pointer-events:auto;padding:6px 0;background:none;color:#ffb6a9;font-weight:bold}
+  .padClip .progress{position:absolute;bottom:0;left:0;width:100%;height:3px;background:#fa4b42;transform-origin:left;transform:scaleX(0)}
+  `;
+  document.head.append(style);
+  let current=null,sound=false;
   function clearClips(){
-    list.querySelectorAll('.padClip').forEach(a=>{a.querySelector('video').pause();a.remove()});
+    current=null;
+    list.querySelectorAll('.padClip').forEach(a=>{a.stopClip();a.remove()});
+  }
+  function buildClip(row,uid){
+    const a=document.createElement('article');
+    a.className='padClip';
+    a.innerHTML='<video playsinline muted loop preload="none"></video><button class="tap"><span>กำลังโหลด…</span></button><button class="sound"></button><div class="details"><strong></strong><small></small><div class="desc"></div><button class="more" hidden>อ่านต่อ</button></div><div class="progress"></div>';
+    const q=s=>a.querySelector(s),v=q('video'),tap=q('.tap'),tip=q('span'),audio=q('.sound'),desc=q('.desc'),more=q('.more');
+    q('strong').textContent=row.user_id===uid?'คลิปของฉัน':'สมาชิกปัดช็อป';
+    desc.textContent=row.caption||'';
+    q('small').textContent=new Date(row.created_at).toLocaleDateString('th-TH');
+    more.onclick=()=>{
+      const open=desc.classList.toggle('expanded');
+      more.textContent=open?'ย่อข้อความ':'อ่านต่อ';
+      more.setAttribute('aria-expanded',String(open));
+    };
+    let paused=false,expiry=0,token=0,loading=false;
+    const visible=()=>current===a&&a.isConnected&&!document.hidden&&!dlg.open&&uid===member;
+    function label(t){
+      tip.hidden=!t;tip.textContent=t;
+      tap.setAttribute('aria-label',t||'หยุดชั่วคราว');
+    }
+    function volume(){
+      v.muted=!sound;
+      audio.textContent=sound?'ปิดเสียง':'เปิดเสียง';
+    }
+    function failed(){
+      expiry=0;paused=true;label('แตะเพื่อลองใหม่');
+    }
+    async function start(){
+      if(!visible()||paused||loading)return;
+      const id=++token;
+      volume();label('กำลังโหลด…');
+      if(Date.now()>=expiry){
+        loading=true;
+        try{
+          const signed=unwrap(await videos().createSignedUrl(row.video_path,3600));
+          if(id!==token||!visible())return;
+          expiry=Date.now()+3500000;
+          v.src=signed.signedUrl;
+        }catch{if(id===token)failed();return}
+        finally{if(id===token)loading=false}
+      }
+      try{await v.play()}
+      catch{
+        if(id!==token||!visible()||paused)return;
+        if(v.error)return failed();
+        paused=true;label('▶ แตะเพื่อเล่น');
+      }
+    }
+    v.onplaying=()=>{if(!visible()||paused)v.pause();else label('')};
+    v.onwaiting=()=>{if(visible()&&!paused)label('กำลังโหลด…')};
+    v.onerror=()=>{if(visible())failed();else expiry=0};
+    v.ontimeupdate=()=>{if(v.duration)q('.progress').style.transform='scaleX('+v.currentTime/v.duration+')'};
+    tap.onclick=()=>{
+      if(loading)return;
+      if(v.paused||paused){paused=false;start()}
+      else{paused=true;++token;v.pause();label('▶ เล่นต่อ')}
+    };
+    audio.onclick=()=>{sound=!sound;volume();if(v.paused){paused=false;start()}};
+    a.stopClip=()=>{++token;loading=false;v.pause()};
+    a.measure=()=>{if(!desc.classList.contains('expanded'))more.hidden=desc.scrollHeight<=desc.clientHeight+1};
+    a.startClip=()=>{a.measure();volume();start()};
+    return a;
   }
   async function refreshClips(){
     const uid=member,gen=++generation;
     if(!uid)return clearClips();
     try{
       const rows=unwrap(await client.from('video_posts').select('id,user_id,video_path,caption,created_at').eq('is_published',true).order('created_at',{ascending:false}).limit(20));
-      if(gen!==generation)return;
-      clearClips();
+      if(gen!==generation||uid!==member)return;
       const group=document.createDocumentFragment();
-      for(const row of rows){
-        const a=document.createElement('article');
-        a.className='padClip';
-        a.style.cssText='display:flex;flex-direction:column;background:#111;padding-top:74px';
-        a.innerHTML='<video playsinline controls preload="none" style="min-height:0;flex:1;width:100%;object-fit:contain;background:#080808"></video><div style="padding:14px 18px;max-height:25%;overflow:auto;overflow-wrap:anywhere"><strong style="color:#ff9788"></strong><div style="white-space:pre-wrap;margin-top:6px"></div><small></small></div>';
-        const v=a.querySelector('video'),note=a.querySelector('small');
-        a.querySelector('strong').textContent=row.user_id===uid?'คลิปของฉัน':'สมาชิกปัดช็อป';
-        a.querySelector('strong + div').textContent=row.caption;
-        note.textContent=new Date(row.created_at).toLocaleDateString('th-TH');
-        v.onerror=()=>note.textContent='เล่นไม่ได้ ลองกดหน้าแรกเพื่อโหลดใหม่';
-        let busy=false;
-        a.loadClip=async()=>{
-          if(v.src||busy)return;
-          busy=true;
-          try{
-            const signed=unwrap(await videos().createSignedUrl(row.video_path,3600));
-            if(a.isConnected&&gen===generation)v.src=signed.signedUrl;
-          }catch{note.textContent='โหลดคลิปไม่ได้ กดหน้าแรกเพื่อลองใหม่'}
-          finally{busy=false}
-        };
-        group.append(a);
-      }
-      list.prepend(group);list.scrollTop=0;activeClip();
+      for(const row of rows)group.append(buildClip(row,uid));
+      clearClips();list.prepend(group);list.scrollTop=0;activeClip();
     }catch{if(gen===generation)toast('โหลดโพสต์ไม่ได้ ลองกดหน้าแรก')}
   }
   function activeClip(){
     const box=list.getBoundingClientRect();
-    for(const a of list.querySelectorAll('.padClip')){
-      if(!dlg.open&&Math.abs(a.getBoundingClientRect().top-box.top)<box.height/2)a.loadClip();
-      else a.querySelector('video').pause();
-    }
+    const next=dlg.open||document.hidden?null:Array.from(list.querySelectorAll('.padClip')).find(a=>Math.abs(a.getBoundingClientRect().top-box.top)<box.height/2)||null;
+    if(next===current)return;
+    current?.stopClip();current=next;current?.startClip();
   }
   list.addEventListener('scroll',activeClip,{passive:true});
+  document.addEventListener('visibilitychange',activeClip);
+  window.addEventListener('pagehide',()=>{current?.stopClip();current=null});
+  window.addEventListener('pageshow',activeClip);
+  window.addEventListener('resize',()=>{activeClip();current?.measure()});
   new MutationObserver(activeClip).observe(dlg,{attributes:true,attributeFilter:['open']});
-  list.addEventListener('play',e=>{if(dlg.open)e.target.pause()},true);
   const home=window.goHome;
   window.goHome=()=>{home();refreshClips()};
   try {
