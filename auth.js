@@ -181,6 +181,115 @@
       } catch {status.textContent = "ออกจากระบบไม่สำเร็จ"; busy(false);}
     };
   }
+  const list=el('feed'), dlg=el('popup');
+  let member=null, generation=0, previewURL='', posting=false;
+  const formats={'video/mp4':'mp4','video/webm':'webm','video/quicktime':'mov'};
+  const videos=()=>client.storage.from('videos');
+  function clearPreview(){
+    if(previewURL) URL.revokeObjectURL(previewURL);
+    previewURL='';
+  }
+  dlg.addEventListener('close',clearPreview);
+  dlg.addEventListener('cancel',e=>{if(posting)e.preventDefault()});
+  function unwrap(result){
+    if(result.error) throw result.error;
+    return result.data;
+  }
+  window.upload=()=>{
+    if(!client)return toast('กำลังเชื่อมต่อ กรุณาลองอีกครั้ง');
+    if(!member)return loginForm();
+    const uid=member;
+    show(`<h2>ลงคลิปใหม่</h2>
+    <form id="clipForm">
+    <label>เลือกวิดีโอ · ไม่เกิน 50 MB
+    <input required type="file" id="clipFile" accept="video/mp4,video/webm,video/quicktime"></label>
+    <video controls playsinline hidden id="clipPreview" style="width:100%;max-height:30dvh;background:#111;border-radius:14px"></video>
+    <label>แคปชั่น<textarea id="clipText" maxlength="2200" rows="3" placeholder="เล่าเรื่องคลิปของคุณ…" style="width:100%;padding:12px;border:1px solid #ddd;border-radius:12px;font:inherit;margin:8px 0"></textarea></label>
+    <small>สมาชิกที่เข้าสู่ระบบจะดูคลิปนี้ได้</small>
+    <p role="status" id="clipStatus"></p>
+    <button id="clipPost" disabled style="width:100%">เผยแพร่คลิป</button></form>`);
+    const file=el('clipFile'),v=el('clipPreview'),s=el('clipStatus'),btn=el('clipPost'),cap=el('clipText');
+    const close=dlg.querySelector('.close');
+    file.onchange=()=>{
+      clearPreview();btn.disabled=true;v.hidden=true;v.pause();s.textContent='';
+      const f=file.files[0];
+      if(!f)return;
+      if(!formats[f.type]||f.size>50000000||!f.size)return s.textContent='เลือก MP4, WebM หรือ MOV ไม่เกิน 50 MB';
+      previewURL=URL.createObjectURL(f);
+      v.hidden=false;v.src=previewURL;
+      v.onloadedmetadata=()=>{btn.disabled=!v.videoWidth;if(btn.disabled)s.textContent='ไม่พบภาพวิดีโอ'};
+      v.onerror=()=>{btn.disabled=true;s.textContent='เปิดคลิปไม่ได้ ลองใช้ MP4 (H.264)'};
+    };
+    el('clipForm').onsubmit=async e=>{
+      e.preventDefault();
+      if(posting||btn.disabled||!file.files[0])return;
+      if(uid!==member)return loginForm();
+      const f=file.files[0],path=uid+'/'+crypto.randomUUID()+'.'+formats[f.type];
+      posting=btn.disabled=file.disabled=cap.disabled=close.disabled=true;v.pause();
+      let uploaded=false;
+      try{
+        s.textContent='กำลังอัปโหลด กรุณาเปิดหน้านี้ไว้…';
+        unwrap(await videos().upload(path,f,{contentType:f.type,upsert:false}));
+        uploaded=true;
+        s.textContent='กำลังบันทึกโพสต์…';
+        unwrap(await client.from('video_posts').insert({video_path:path,caption:cap.value.trim(),is_published:true}));
+        dlg.close();toast('เผยแพร่คลิปแล้ว');refreshClips();
+      }catch(err){
+        if(uploaded && err.code && /^[0-9A-Z]{5}$/.test(err.code) && err.code!=='23505'){
+          try{unwrap(await videos().remove([path]));uploaded=false}catch{}
+        }
+        s.textContent=uploaded?'ยังยืนยันโพสต์ไม่ได้ ตรวจหน้าแรกก่อนโพสต์ซ้ำ':'โพสต์ไม่สำเร็จ ตรวจเน็ตและสิทธิ์วิดีโอ แล้วลองอีกครั้ง';
+      }finally{posting=btn.disabled=file.disabled=cap.disabled=close.disabled=false}
+    };
+  };
+  function clearClips(){
+    list.querySelectorAll('.padClip').forEach(a=>{a.querySelector('video').pause();a.remove()});
+  }
+  async function refreshClips(){
+    const uid=member,gen=++generation;
+    if(!uid)return clearClips();
+    try{
+      const rows=unwrap(await client.from('video_posts').select('id,user_id,video_path,caption,created_at').eq('is_published',true).order('created_at',{ascending:false}).limit(20));
+      if(gen!==generation)return;
+      clearClips();
+      const group=document.createDocumentFragment();
+      for(const row of rows){
+        const a=document.createElement('article');
+        a.className='padClip';
+        a.style.cssText='display:flex;flex-direction:column;background:#111;padding-top:74px';
+        a.innerHTML='<video playsinline controls preload="none" style="min-height:0;flex:1;width:100%;object-fit:contain;background:#080808"></video><div style="padding:14px 18px;max-height:25%;overflow:auto;overflow-wrap:anywhere"><strong style="color:#ff9788"></strong><div style="white-space:pre-wrap;margin-top:6px"></div><small></small></div>';
+        const v=a.querySelector('video'),note=a.querySelector('small');
+        a.querySelector('strong').textContent=row.user_id===uid?'คลิปของฉัน':'สมาชิกปัดช็อป';
+        a.querySelector('strong + div').textContent=row.caption;
+        note.textContent=new Date(row.created_at).toLocaleDateString('th-TH');
+        v.onerror=()=>note.textContent='เล่นไม่ได้ ลองกดหน้าแรกเพื่อโหลดใหม่';
+        let busy=false;
+        a.loadClip=async()=>{
+          if(v.src||busy)return;
+          busy=true;
+          try{
+            const signed=unwrap(await videos().createSignedUrl(row.video_path,3600));
+            if(a.isConnected&&gen===generation)v.src=signed.signedUrl;
+          }catch{note.textContent='โหลดคลิปไม่ได้ กดหน้าแรกเพื่อลองใหม่'}
+          finally{busy=false}
+        };
+        group.append(a);
+      }
+      list.prepend(group);list.scrollTop=0;activeClip();
+    }catch{if(gen===generation)toast('โหลดโพสต์ไม่ได้ ลองกดหน้าแรก')}
+  }
+  function activeClip(){
+    const box=list.getBoundingClientRect();
+    for(const a of list.querySelectorAll('.padClip')){
+      if(!dlg.open&&Math.abs(a.getBoundingClientRect().top-box.top)<box.height/2)a.loadClip();
+      else a.querySelector('video').pause();
+    }
+  }
+  list.addEventListener('scroll',activeClip,{passive:true});
+  new MutationObserver(activeClip).observe(dlg,{attributes:true,attributeFilter:['open']});
+  list.addEventListener('play',e=>{if(dlg.open)e.target.pause()},true);
+  const home=window.goHome;
+  window.goHome=()=>{home();refreshClips()};
   try {
     const response = await fetch("./padshop-config.txt",{cache:"no-store"});
     if (!response.ok) throw new Error("Missing config");
@@ -191,6 +300,8 @@
     client = createClient(url,key);
     window.profile = openProfile;
     client.auth.onAuthStateChange((event,session)=>{
+      const next=session?.user?.id||null;
+      if(member!==next){member=next;clearClips();setTimeout(refreshClips,0)}
       const badge = document.querySelector(".badge");
       if (badge) {
         badge.textContent = session ? "สมาชิก" : "เข้าสู่ระบบ";
