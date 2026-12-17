@@ -1,6 +1,207 @@
 // PadShop — ระบบสมาชิกและรูปโปรไฟล์ส่วนตัว
 (async function () {
   let client;
+  // PadShop Shop
+{
+const profileBefore=openProfile;
+
+function shopButton(anchor,id){
+  if(!anchor||!id||el('psShopBtn'))return;
+
+  const b=document.createElement('button');
+  b.id='psShopBtn';
+  b.type='button';
+
+  b.textContent=id===member?
+    '🛍️ ร้านของฉัน':'🛍️ ดูร้านค้า';
+
+  b.style.cssText='display:block;width:100%;margin:12px 0;background:#252222;color:white';
+
+  b.onclick=()=>store(id);
+  anchor.before(b);
+}
+
+openProfile=async function(){
+  await profileBefore();
+  shopButton(el('memberEmail'),member);
+};
+
+document.addEventListener('click',e=>{
+  const card=e.target.closest('.psAuthor')
+    ?.closest('[data-creator]');
+
+  if(card)
+    shopButton(el('psState'),card.dataset.creator);
+});
+
+async function store(id){
+  const uid=member,own=id===uid;
+
+  if(!uid)return loginForm();
+
+  const db=()=>client.from('ps_shops');
+
+  const fields='id,shop_name,description,province,is_open';
+
+  show('<section id="psStore" style="color:#252222;overflow:auto;max-height:70dvh;overflow-wrap:anywhere;padding:4px"><h2 style="padding-right:44px">หน้าร้าน</h2><div></div><p role="status">กำลังโหลด…</p></section>');
+
+  const root=el('psStore');
+  const body=root.querySelector('div');
+  const msg=root.querySelector('p');
+  const h=root.querySelector('h2');
+
+  const live=()=>root.isConnected&&
+    dlg.open&&member===uid;
+
+  let row;
+
+  try{
+    row=unwrap(
+      await db().select(fields)
+      .eq('owner_id',id)
+      .maybeSingle()
+    );
+  }catch{
+    msg.textContent=
+      'โหลดร้านไม่ได้ กรุณาปิดแล้วเปิดใหม่';
+    return;
+  }
+
+  if(!live())return;
+
+  msg.textContent='';
+
+  if(row)preview();
+  else if(own)edit();
+  else msg.textContent=
+    'ช่องนี้ยังไม่มีร้านที่เปิดอยู่';
+
+  function preview(){
+    h.textContent=row.shop_name;
+
+    body.innerHTML='<div style="background:#fff1ec;padding:16px;border-radius:16px"><strong></strong><p></p><div style="white-space:pre-wrap"></div></div>';
+
+    body.querySelector('strong').textContent=
+      row.is_open?'🟢 เปิดร้าน':'ปิดร้านชั่วคราว';
+
+    body.querySelector('p').textContent=
+      row.province?'📍 '+row.province:'';
+
+    body.querySelector('div')
+      .querySelector('div').textContent=
+      row.description||'';
+
+    if(own){
+      const b=document.createElement('button');
+      b.textContent='จัดการร้าน';
+      b.style.marginTop='12px';
+      b.onclick=edit;
+      body.append(b);
+    }
+
+    root.scrollTop=0;
+  }
+
+  function edit(){
+    h.textContent=row?
+      'จัดการร้าน':'สร้างร้านของฉัน';
+
+    msg.textContent='';
+
+    body.innerHTML=`
+    <form>
+      <label>ชื่อร้าน
+        <input required maxlength="80">
+      </label>
+
+      <label>จังหวัด
+        <input maxlength="80">
+      </label>
+
+      <label>แนะนำร้าน
+        <textarea rows="3"
+          maxlength="1000"></textarea>
+      </label>
+
+      <label>
+        <input type="checkbox"
+          style="width:auto">
+        เปิดให้สมาชิกเห็นร้าน
+      </label>
+
+      <button style="width:100%;margin-top:14px">
+        บันทึกร้าน
+      </button>
+    </form>`;
+
+    const f=body.querySelector('form');
+
+    const [name,place,desc,opened,save]=
+      f.elements;
+
+    for(const x of [name,place,desc])
+      x.style.cssText='box-sizing:border-box;width:100%;display:block;padding:10px;border:1px solid #ccc;border-radius:12px;margin:5px 0 12px;font-size:16px';
+
+    name.value=row?.shop_name||'';
+    place.value=row?.province||'';
+    desc.value=row?.description||'';
+    opened.checked=row?.is_open??false;
+
+    f.onsubmit=async e=>{
+      e.preventDefault();
+
+      if(!live()||save.disabled)return;
+
+      const data={
+        shop_name:name.value.trim(),
+        province:place.value.trim(),
+        description:desc.value.trim(),
+        is_open:opened.checked
+      };
+
+      if(!data.shop_name){
+        name.focus();
+        msg.textContent='กรุณาใส่ชื่อร้าน';
+        return;
+      }
+
+      for(const x of f.elements)
+        x.disabled=true;
+
+      msg.textContent='กำลังบันทึก…';
+
+      try{
+        const q=row?
+          db().update(data)
+          .eq('id',row.id)
+          .eq('owner_id',uid):
+          db().insert(data);
+
+        row=unwrap(
+          await q.select(fields).single()
+        );
+
+        if(!live())return;
+
+        preview();
+        msg.textContent='บันทึกร้านแล้ว';
+
+      }catch(err){
+        msg.textContent=err.code==='23505'?
+          'มีร้านแล้ว ปิดแล้วเปิดร้านของฉันอีกครั้ง':
+          'ยังยืนยันไม่ได้ เปิดร้านของฉันเพื่อตรวจสอบอีกครั้ง';
+
+      }finally{
+        for(const x of f.elements)
+          x.disabled=false;
+      }
+    };
+
+    root.scrollTop=0;
+  }
+}
+}
+// End Shop
   // PadShop Follow
 {
   const makeCard=buildClip,account=openProfile;
