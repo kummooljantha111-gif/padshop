@@ -350,7 +350,8 @@ document.addEventListener('click',e=>{
      add('h3',label(old));
      add('p',old.description);
      add('p','คงเหลือ '+old.stock);
-
+cartOffer(box,old,own);
+      
     }
 
     if(!own){
