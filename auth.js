@@ -78,7 +78,175 @@ async function store(id){
 
   function preview(){
     h.textContent=row.shop_name;
+// PadShop Art
+if(!root.querySelector('.psArt')){
+  const panel=document.createElement('section');
+  panel.className='psArt';
+  body.before(panel);
 
+  const bucket=client.storage.from('ps-shop-art');
+
+  for(const cover of [true,false]){
+    const title=cover?'ภาพปก':'โลโก้';
+    const path=id+(cover?'/cover.jpg':'/logo.jpg');
+
+    const box=document.createElement('div');
+    box.style.marginBottom='16px';
+    panel.append(box);
+
+    box.innerHTML='<img hidden><p role="status"></p>';
+
+    const img=box.querySelector('img');
+    const note=box.querySelector('p');
+
+    img.alt=title;
+    img.style.cssText=cover?
+      'width:100%;border-radius:14px':
+      'width:88px;border-radius:50%';
+
+    let version=0;
+
+    (async()=>{
+      try{
+        const r=await bucket.download(
+          path,{cache:'no-store'}
+        );
+
+        if(r.error||!live()||version)return;
+
+        const reader=new FileReader();
+
+        reader.onload=()=>{
+          if(live()&&!version){
+            img.src=reader.result;
+            img.hidden=false;
+          }
+        };
+
+        reader.readAsDataURL(r.data);
+      }catch{}
+    })();
+
+    if(!own)continue;
+
+    const pick=document.createElement('input');
+    pick.type='file';
+    pick.accept='image/jpeg,image/png,image/webp';
+    pick.style.maxWidth='100%';
+
+    const label=document.createElement('label');
+    label.append('เลือก'+title+' ',pick);
+
+    const save=document.createElement('button');
+    save.type='button';
+    save.textContent='บันทึก'+title;
+    save.disabled=true;
+
+    save.style.cssText=
+      'background:#fa493e;color:white;'+
+      'border:0;border-radius:14px;'+
+      'padding:12px 18px;margin-top:10px;';
+
+    box.append(label,save);
+
+    let blob;
+
+    pick.onchange=async()=>{
+      const file=pick.files[0];
+
+      if(!file||!live())return;
+
+      pick.value='';
+
+      if(file.size>5242880||
+        !pick.accept.split(',').includes(file.type)){
+        note.textContent=
+          'เลือกรูป JPG PNG หรือ WebP ไม่เกิน 5 MB';
+        return;
+      }
+
+      pick.disabled=save.disabled=true;
+
+      try{
+        const p=await picture(file);
+
+        const c=document.createElement('canvas');
+
+        c.width=cover?1200:480;
+        c.height=cover?400:480;
+
+        const ctx=c.getContext('2d');
+
+        ctx.fillStyle='white';
+        ctx.fillRect(0,0,c.width,c.height);
+
+        const scale=(cover?Math.max:Math.min)(
+          c.width/p.naturalWidth,
+          c.height/p.naturalHeight
+        );
+
+        const w=p.naturalWidth*scale;
+        const h=p.naturalHeight*scale;
+
+        ctx.drawImage(
+          p,
+          (c.width-w)/2,
+          (c.height-h)/2,
+          w,h
+        );
+
+        const next=await new Promise(ok=>
+          c.toBlob(ok,'image/jpeg',0.88)
+        );
+
+        if(!next)throw Error();
+        if(!live())return;
+
+        img.src=c.toDataURL('image/jpeg',0.88);
+
+        version++;
+        blob=next;
+        img.hidden=false;
+
+        note.textContent=
+          'ตัวอย่าง'+title+' ยังไม่ได้บันทึก';
+
+      }catch{
+        note.textContent='อ่านรูปไม่ได้ กรุณาเลือกใหม่';
+      }finally{
+        pick.disabled=false;
+        save.disabled=!blob;
+      }
+    };
+
+    save.onclick=async()=>{
+      if(!live()||!blob||save.disabled)return;
+
+      pick.disabled=save.disabled=true;
+
+      note.textContent='กำลังบันทึก…';
+
+      try{
+        unwrap(await bucket.upload(path,blob,{
+          contentType:'image/jpeg',
+          upsert:true,
+          cacheControl:'0'
+        }));
+
+        blob=null;
+
+        note.textContent='บันทึก'+title+'แล้ว';
+
+      }catch{
+        note.textContent='บันทึกไม่ได้ ลองอีกครั้ง';
+      }finally{
+        pick.disabled=false;
+        save.disabled=!blob;
+      }
+    };
+  }
+}
+// End Art
     body.innerHTML='<div style="background:#fff1ec;padding:16px;border-radius:16px"><strong></strong><p></p><div style="white-space:pre-wrap"></div></div>';
 
     body.querySelector('strong').textContent=
