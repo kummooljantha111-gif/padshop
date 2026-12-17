@@ -1,6 +1,140 @@
 // PadShop — ระบบสมาชิกและรูปโปรไฟล์ส่วนตัว
 (async function () {
   let client;
+  // PadShop Social
+{
+const make=buildClip,load=refreshClips;
+let link=new URL(location.href).searchParams.get('clip');
+refreshClips=async()=>{
+  const uid=member;
+  const job=load(),g=generation;
+  await job;
+  if(!uid||!link||g!==generation||uid!==member)return;
+  const id=link;
+  link=null;
+  try{
+    let card=Array.from(list.children).find(x=>x.dataset.post===id);
+    if(!card){
+      const r=unwrap(await client.from('video_posts')
+        .select('id,user_id,video_path,caption,created_at')
+        .eq('id',id).eq('is_published',true).single());
+      if(g!==generation||uid!==member)return;
+      card=buildClip(r,uid);
+    }
+    list.prepend(card);
+    list.scrollTop=0;
+    activeClip();
+  }catch{toast('เปิดคลิปที่แชร์ไม่ได้')}
+};
+buildClip=(row,uid)=>{
+  const a=make(row,uid),id=row.id;
+  a.dataset.post=id;
+  const db=()=>client.from('clip_social');
+  const bar=document.createElement('div');
+  bar.style.cssText='position:absolute;right:10px;top:49%;transform:translateY(-50%);display:grid;gap:8px';
+  a.querySelector('.details').style.paddingRight='78px';
+  const buttons=['♡','💬','↗ แชร์'].map(t=>{
+    const b=document.createElement('button');
+    b.style.cssText='background:#111b;color:white;padding:9px;white-space:pre-line;min-width:48px;min-height:44px';
+    b.textContent=t;
+    bar.append(b);
+    return b;
+  });
+  a.append(bar);
+  const [like,chat,share]=buttons;
+  const valid=()=>a.isConnected&&member===uid;
+  let busy=false;
+  const count=()=>db().select('id',{head:true,count:'exact'}).eq('post_id',id);
+  const mine=()=>db().select('id').eq('post_id',id).eq('user_id',uid).is('body',null).maybeSingle();
+  async function stats(change=false){
+    if(busy||!valid())return;
+    busy=like.disabled=true;
+    try{
+      let own=unwrap(await mine());
+      if(change&&valid()){
+        const result=await (own?db().delete().eq('id',own.id).eq('user_id',uid):db().insert({post_id:id,body:null}));
+        if(result.error?.code!=='23505')unwrap(result);
+        own=unwrap(await mine());
+      }
+      const [l,c]=await Promise.all([count().is('body',null),count().not('body','is',null)]);
+      unwrap(l);unwrap(c);
+      like.textContent=(own?'❤️':'♡')+'\n'+l.count;
+      chat.textContent='💬\n'+c.count;
+    }catch{toast('โหลดยอดไม่ได้ ลองใหม่อีกครั้ง')}
+    finally{busy=like.disabled=false}
+  }
+  const start=a.startClip;
+  a.startClip=()=>{start();stats()};
+  like.onclick=()=>stats(true);
+  share.onclick=async()=>{
+    const url=location.origin+location.pathname+'?clip='+encodeURIComponent(id);
+    try{
+      if(navigator.share)return await navigator.share({title:'ปัดช็อป • เข้าสู่ระบบเพื่อดูคลิป',url});
+    }catch(e){if(e.name==='AbortError')return}
+    try{await navigator.clipboard.writeText(url);toast('คัดลอกลิงก์แล้ว')}
+    catch{prompt('คัดลอกลิงก์สำหรับสมาชิก',url)}
+  };
+  chat.onclick=()=>{
+    show('<h2>ความคิดเห็น</h2><div id="psList" style="max-height:32vh;overflow:auto;overflow-wrap:anywhere"></div><button id="psMore">ดูเพิ่ม</button><form id="psForm"><textarea required maxlength="500" placeholder="เขียนความคิดเห็น…" style="width:100%;font-size:16px"></textarea><p role="status"></p><button>ส่งความคิดเห็น</button></form>');
+    const box=el('psList'),more=el('psMore'),f=el('psForm');
+    const input=f.querySelector('textarea'),send=f.querySelector('button'),msg=f.querySelector('p');
+    let n=15,seq=0;
+    async function read(){
+      const ticket=++seq;
+      more.hidden=true;
+      msg.textContent='กำลังโหลด…';
+      try{
+        const rows=unwrap(await db().select('id,user_id,body')
+          .eq('post_id',id).not('body','is',null)
+          .order('created_at',{ascending:false}).order('id').limit(n+1));
+        if(ticket!==seq||!valid()||!f.isConnected)return;
+        msg.textContent='';
+        box.textContent=rows.length?'':'ยังไม่มีความคิดเห็น';
+        for(const r of rows.slice(0,n)){
+          const p=document.createElement('p');
+          const own=r.user_id===uid;
+          p.textContent=(own?'ฉัน':r.user_id===row.user_id?'เจ้าของคลิป':'สมาชิก')+' · '+r.body;
+          if(own){
+            const del=document.createElement('button');
+            del.textContent='ลบ';
+            del.style.cssText='padding:5px;margin-left:8px;font-size:14px';
+            del.onclick=async()=>{
+              if(!valid()||!confirm('ลบความคิดเห็นนี้?'))return;
+              del.disabled=true;
+              try{
+                unwrap(await db().delete().eq('id',r.id).eq('user_id',uid));
+                stats();read();
+              }catch{del.disabled=false;msg.textContent='ลบไม่ได้ ลองอีกครั้ง'}
+            };
+            p.append(del);
+          }
+          box.append(p);
+        }
+        more.hidden=rows.length<=n;
+      }catch{msg.textContent='โหลดความคิดเห็นไม่ได้'}
+    }
+    more.onclick=()=>{n+=15;read()};
+    f.onsubmit=async e=>{
+      e.preventDefault();
+      const body=input.value.trim();
+      if(!body||send.disabled||!valid())return;
+      ++seq;
+      send.disabled=input.disabled=true;
+      msg.textContent='กำลังส่ง…';
+      try{
+        unwrap(await db().insert({post_id:id,body}));
+        input.value='';
+        n=15;box.scrollTop=0;
+        stats();await read();
+      }catch{msg.textContent='ตรวจรายการก่อนส่งซ้ำ'}
+      finally{send.disabled=input.disabled=false}
+    };
+    read();
+  };
+  return a;
+};
+}
+// End Social
   const el = id => document.getElementById(id);
   const show = html => modal(html);
   function loginForm(register = false) {
