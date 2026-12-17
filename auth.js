@@ -1,6 +1,255 @@
 // PadShop — ระบบสมาชิกและรูปโปรไฟล์ส่วนตัว
 (async function () {
   let client;
+  // PadShop Pins
+{
+ const make=buildClip;
+
+ buildClip=function(row,uid){
+
+  const card=make(row,uid);
+  const own=row.user_id===uid;
+
+  const pins=()=>client.from('ps_clip_products');
+  const goods=()=>client.from('ps_products');
+
+  const b=document.createElement('button');
+
+  b.type='button';
+
+  b.style.cssText=`
+    pointer-events:auto;
+    background:#ad370a;
+    color:white;
+    max-width:100%;
+    padding:8px 12px;
+    border-radius:14px;
+    font-size:14px;
+    margin-bottom:6px;
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+  `;
+
+  card.querySelector('.details').prepend(b);
+
+  b.hidden=true;
+
+  const valid=()=>
+    card.isConnected&&member===uid;
+
+  const label=p=>
+    (p.active?'':'ร่าง · ')+
+    p.name+' · ฿'+p.price+
+    (p.stock?'':' · หมด');
+
+  let seq=0;
+
+  async function read(){
+
+   const n=++seq;
+
+   const link=unwrap(
+     await pins()
+     .select('product_id')
+     .eq('post_id',row.id)
+     .maybeSingle()
+   );
+
+   const p=link?unwrap(
+     await goods()
+     .select('*')
+     .eq('id',link.product_id)
+     .maybeSingle()
+   ):null;
+
+   if(n!==seq||!valid())return;
+
+   b.hidden=!own&&!p;
+
+   b.textContent=p?
+     '🛒 '+label(p):
+     '🛒 ปักสินค้า';
+
+   return p;
+  }
+
+  const start=card.startClip;
+
+  card.startClip=()=>{
+
+   start();
+
+   read().catch(()=>{
+    b.hidden=!own;
+    b.textContent='โหลดสินค้าใหม่';
+   });
+
+  };
+
+  b.onclick=async()=>{
+
+   show(`
+    <section id="psPin"
+     style="color:#222;
+     max-height:65dvh;
+     overflow:auto;
+     padding-right:32px;
+     overflow-wrap:anywhere">
+    </section>
+   `);
+
+   const box=el('psPin');
+
+   const live=()=>
+     valid()&&box.isConnected&&dlg.open;
+
+   function add(tag,t){
+    const x=document.createElement(tag);
+    x.textContent=t;
+    box.append(x);
+    return x;
+   }
+
+   const status=add('p','กำลังโหลด…');
+
+   let busy=false;
+
+   try{
+
+    const old=await read();
+
+    if(!live())return;
+
+    status.textContent='';
+
+    if(old){
+
+     add('h3',label(old));
+     add('p',old.description);
+     add('p','คงเหลือ '+old.stock);
+
+    }
+
+    if(!own){
+
+     if(!old)
+       status.textContent='สินค้าไม่พร้อมแสดง';
+
+     return;
+    }
+
+    async function save(p){
+
+     if(!live()||busy)return;
+
+     busy=true;
+
+     status.textContent='กำลังบันทึก…';
+
+     try{
+
+      let q;
+
+      if(old){
+
+       q=(p?
+         pins().update({product_id:p.id}):
+         pins().delete()
+       )
+       .eq('post_id',row.id)
+       .eq('product_id',old.id);
+
+      }else{
+
+       q=pins().insert({
+         post_id:row.id,
+         product_id:p.id
+       });
+
+      }
+
+      unwrap(
+        await q.select('post_id').single()
+      );
+
+      if(live())dlg.close();
+
+      if(valid())await read();
+
+     }catch{
+
+      status.textContent=
+       'ยังยืนยันไม่ได้ ปิดแล้วเปิดคลิปอีกครั้ง';
+
+      box.scrollTop=0;
+
+     }finally{
+      busy=false;
+     }
+    }
+
+    if(old)
+      add('button','ถอดจากคลิป')
+      .onclick=()=>save(null);
+
+    const shop=unwrap(
+      await client.from('ps_shops')
+      .select('id')
+      .eq('owner_id',uid)
+      .maybeSingle()
+    );
+
+    if(!live())return;
+
+    if(!shop){
+      status.textContent='สร้างร้านก่อนนะคะ';
+      return;
+    }
+
+    add('h3',
+      old?'เปลี่ยนสินค้า':'เลือกสินค้าที่จะปัก'
+    );
+
+    const items=unwrap(
+      await goods()
+      .select('*')
+      .eq('shop_id',shop.id)
+      .order('created_at',{ascending:false})
+    );
+
+    if(!items.length)
+      status.textContent='เพิ่มสินค้าในร้านก่อน';
+
+    for(const p of items){
+
+     if(p.id===old?.id)continue;
+
+     const x=add('button',label(p));
+
+     x.style.cssText=`
+       display:block;
+       margin:10px 0;
+       white-space:normal;
+       max-width:100%;
+     `;
+
+     x.onclick=()=>save(p);
+
+    }
+
+   }catch{
+
+    status.textContent=
+      'โหลดข้อมูลไม่ได้ ลองเปิดใหม่';
+
+   }
+  };
+
+  return card;
+ };
+}
+// End Pins
   // PadShop Channel
 {
 const original=buildClip;
