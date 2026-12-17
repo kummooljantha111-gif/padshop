@@ -1,6 +1,222 @@
 // PadShop — ระบบสมาชิกและรูปโปรไฟล์ส่วนตัว
 (async function () {
   let client;
+  // PadShop Follow
+{
+  const makeCard=buildClip,account=openProfile;
+  const edges=()=>client.from('ps_follows');
+  const channels=()=>client.from('ps_channels');
+  const label=id=>'สมาชิก '+id.slice(0,6);
+  const names=new Map();
+  const title=id=>names.get(id)||label(id);
+  const clips=id=>client.from('video_posts')
+    .select('id,caption,created_at',{count:'exact'})
+    .eq('user_id',id).eq('is_published',true)
+    .order('created_at',{ascending:false}).order('id');
+
+  openProfile=async function(){
+    await account();
+    const anchor=el('memberEmail');
+    if(!anchor||!member)return;
+    const button=document.createElement('button');
+    button.type='button';
+    button.textContent='ดูช่องของฉันและผู้ติดตาม';
+    button.onclick=()=>channel(member);
+    anchor.before(button);
+  };
+
+  buildClip=function(row,uid){
+    const card=makeCard(row,uid);
+    const author=card.querySelector('strong');
+    const button=document.createElement('button');
+    button.style.cssText='pointer-events:auto;background:#141414aa;color:white;padding:8px 11px;font-size:15px;max-width:100%;overflow-wrap:anywhere';
+    const id=row.user_id;
+    card.dataset.creator=id;
+    button.className='psAuthor';
+    button.textContent=(id===uid?'ช่องของฉัน':title(id))+' ›';
+    button.onclick=()=>channel(id);
+    author.replaceChildren(button);
+
+    const start=card.startClip;
+    card.startClip=()=>{
+      start();
+      channels().select('name').eq('id',id)
+      .maybeSingle().then(({data,error})=>{
+        if(!card.isConnected||error)return;
+        if(data)names.set(id,data.name);
+        else names.delete(id);
+        button.textContent=(data?.name||
+          (id===uid?'ช่องของฉัน':label(id)))+' ›';
+      });
+    };
+    return card;
+  };
+
+  async function channel(id){
+    const viewer=member,own=id===viewer;
+    if(!viewer)return loginForm();
+
+    show('<section id="psChannel" style="color:#222;max-height:70dvh;overflow:auto;padding:4px"><h2 style="padding-right:44px;overflow-wrap:anywhere"></h2><small></small><p id="psTotals"></p><button id="psAction" disabled>กำลังโหลด…</button><p role="status" id="psState"></p><h3>คลิปที่เผยแพร่</h3><div id="psVideos"></div><button id="psNext" hidden>ดูเพิ่ม</button></section>');
+
+    const root=el('psChannel');
+    const h=root.querySelector('h2');
+    const action=el('psAction');
+    const status=el('psState');
+    const box=el('psVideos');
+    const more=el('psNext');
+    const live=()=>root.isConnected&&dlg.open&&member===viewer;
+
+    h.textContent=title(id);
+    root.querySelector('small').textContent=
+      'รหัสช่อง '+id.slice(0,8);
+
+    let following=false,total=0,offset=0;
+
+    async function totals(){
+      const r=unwrap(await client.rpc(
+        'ps_counts',{target:id}
+      ).single());
+
+      if(!live())return;
+      following=r.followed;
+
+      el('psTotals').textContent=
+        r.fans+' ผู้ติดตาม · ติดตาม '+
+        r.subs+' คน · '+total+' คลิป';
+
+      action.textContent=own?
+        'ตั้งชื่อช่อง':
+        following?'กำลังติดตาม ✓':'＋ ติดตาม';
+
+      action.style.background=
+        following?'#333':'#fa4b42';
+      action.disabled=false;
+    }
+
+    async function page(){
+      more.disabled=true;
+
+      const result=await clips(id)
+        .range(offset,offset+11);
+
+      const rows=unwrap(result);
+      if(!live())return;
+
+      total=result.count;
+
+      if(!total)
+        box.textContent='ยังไม่มีคลิปที่เผยแพร่';
+
+      for(const r of rows){
+        const link=document.createElement('a');
+
+        link.href=location.pathname+
+          '?clip='+encodeURIComponent(r.id);
+
+        link.style.cssText='display:block;background:#fff1ed;color:#332520;text-decoration:none;border-radius:14px;margin:10px 0;padding:14px;overflow-wrap:anywhere';
+
+        link.textContent='▶ '+
+          (r.caption||'ดูคลิป').slice(0,90)+
+          ' · '+
+          new Date(r.created_at)
+            .toLocaleDateString('th-TH');
+
+        box.append(link);
+      }
+
+      offset+=rows.length;
+      more.hidden=!rows.length||offset>=total;
+      more.disabled=false;
+    }
+
+    more.onclick=()=>page().catch(()=>{
+      status.textContent='โหลดเพิ่มไม่ได้';
+      more.disabled=false;
+    });
+
+    action.onclick=async()=>{
+      if(!live()||action.disabled)return;
+
+      action.disabled=true;
+      status.textContent='';
+
+      try{
+        if(own){
+          const name=prompt(
+            'ชื่อช่องที่สมาชิกทุกคนจะเห็น (1–60 ตัวอักษร)',
+            names.get(id)||''
+          )?.trim();
+
+          if(!name||!live())return;
+
+          if([...name].length>60){
+            status.textContent=
+              'ชื่อยาวเกิน 60 ตัวอักษร';
+            return;
+          }
+
+          unwrap(await channels().upsert({id,name}));
+
+          if(!live())return;
+
+          names.set(id,name);
+          h.textContent=name;
+
+          list.querySelectorAll('[data-creator]')
+          .forEach(card=>{
+            if(card.dataset.creator===id)
+              card.querySelector('.psAuthor')
+                .textContent=name+' ›';
+          });
+
+          status.textContent='บันทึกชื่อช่องแล้ว';
+
+        }else{
+          const result=await (
+            following?
+            edges().delete()
+              .eq('fan',viewer)
+              .eq('creator',id):
+            edges().insert({creator:id})
+          );
+
+          if(result.error?.code!=='23505')
+            unwrap(result);
+
+          await totals();
+        }
+      }catch{
+        status.textContent=
+          'เปิดช่องอีกครั้งเพื่อตรวจผลก่อนลองใหม่';
+      }finally{
+        action.disabled=false;
+      }
+    };
+
+    try{
+      const data=unwrap(
+        await channels().select('name')
+          .eq('id',id).maybeSingle()
+      );
+
+      if(!live())return;
+
+      if(data)names.set(id,data.name);
+
+      h.textContent=data?.name||
+        (own?'ช่องของฉัน':label(id));
+
+      await page();
+
+      if(live())await totals();
+
+    }catch{
+      status.textContent=
+        'โหลดช่องไม่ได้ กรุณาปิดแล้วเปิดใหม่';
+    }
+  }
+}
+// End Follow
   // PadShop Social
 {
 const make=buildClip,load=refreshClips;
