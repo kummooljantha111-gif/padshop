@@ -1,6 +1,181 @@
 // PadShop — ระบบสมาชิกและรูปโปรไฟล์ส่วนตัว
 (async function () {
   let client;
+  // PadShop Channel
+{
+const original=buildClip;
+
+buildClip=function(row,uid){
+  const card=original(row,uid);
+
+  queueMicrotask(async()=>{
+    const bar=card.querySelector(
+      ':scope > div:has(>button:nth-of-type(3))'
+    );
+
+    const author=card.querySelector('.psAuthor');
+
+    if(!bar||!author||
+       bar.querySelector('.psFace'))return;
+
+    const share=bar.querySelector(
+      'button:nth-of-type(3)'
+    );
+
+    share.setAttribute('aria-label','แชร์คลิป');
+
+    share.innerHTML=`
+      <svg aria-hidden="true"
+        width="29" height="29"
+        viewBox="0 0 24 24"
+        style="display:block;margin:auto;
+        pointer-events:none">
+        <path fill="white"
+          stroke="#333"
+          stroke-width=".6"
+          d="M22 10 13 2v5C6 8 2 12 2 21c3-5 6-7 11-7v5Z"/>
+      </svg>
+      <small style="margin:0;
+        font-size:13px;
+        pointer-events:none">
+        แชร์
+      </small>`;
+
+    const face=document.createElement('button');
+
+    face.type='button';
+    face.className='psFace';
+
+    face.style.cssText=`
+      position:absolute;
+      bottom:100%;
+      left:50%;
+      transform:translateX(-50%);
+      margin-bottom:9px;
+      pointer-events:auto;
+    `;
+
+    face.setAttribute('aria-label','เปิดช่อง');
+
+    face.innerHTML=`
+      <span style="
+        display:grid;
+        place-items:center;
+        width:40px;
+        height:40px;
+        border:2px solid white;
+        border-radius:50%;
+        background:#fe6749;
+        overflow:hidden;
+      ">👤</span>`;
+
+    face.onclick=()=>author.click();
+
+    bar.append(face);
+
+    const id=row.user_id;
+
+    if(id!==uid){
+
+      const badge=document.createElement('b');
+
+      badge.style.cssText=`
+        pointer-events:auto;
+        position:absolute;
+        bottom:-5px;
+        left:50%;
+        transform:translateX(-50%);
+        background:#f43;
+        color:white;
+        border-radius:50%;
+        font:700 17px/21px sans-serif;
+        width:21px;
+      `;
+
+      badge.textContent='…';
+      face.append(badge);
+
+      async function check(){
+        try{
+          const r=unwrap(
+            await client.rpc(
+              'ps_counts',{target:id}
+            ).single()
+          );
+
+          if(member!==uid)return;
+
+          badge.textContent=
+            r.followed?'✓':'+';
+
+        }catch{
+          badge.remove();
+        }
+      }
+
+      check();
+
+      face.onclick=async e=>{
+
+        if(member!==uid)return;
+
+        if(e.target!==badge||
+           badge.textContent!=='+'){
+
+          if(badge.textContent!=='…')
+            author.click();
+
+          return;
+        }
+
+        badge.textContent='…';
+
+        try{
+          const r=await client
+            .from('ps_follows')
+            .insert({creator:id});
+
+          if(r.error&&r.error.code!=='23505')
+            throw r.error;
+
+          badge.textContent='✓';
+
+        }catch{
+          badge.textContent='+';
+          toast('ติดตามไม่ได้ ลองอีกครั้ง');
+        }
+      };
+    }
+
+    try{
+      const r=await client.storage
+        .from('ps-shop-art')
+        .download(id+'/logo.jpg');
+
+      if(!r.error&&member===uid){
+
+        const img=await picture(r.data);
+
+        img.alt='';
+
+        img.style.cssText=`
+          position:static;
+          width:100%;
+          height:100%;
+          object-fit:cover;
+        `;
+face.firstElementChild.replaceChildren(img);
+        
+      }
+
+    }catch{}
+
+  });
+
+  return card;
+};
+}
+// End Channel
   // PadShop Social Style
 {
   const s=document.createElement('style');
