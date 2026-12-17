@@ -294,6 +294,311 @@ async function store(id){
 
   function preview(){
     h.textContent=row.shop_name;
+    // PadShop Products
+queueMicrotask(()=>{
+ if(!live()||!row)return;
+
+ const box=document.createElement('section');
+ body.append(box);
+
+ const dbp=()=>client.from('ps_products');
+ const photos=client.storage.from('ps-products');
+
+ const add=(tag,t='')=>{
+   const x=document.createElement(tag);
+   x.textContent=t;
+   box.append(x);
+   return x;
+ };
+
+ function btn(t,fn){
+   const b=add('button',t);
+   b.type='button';
+   b.style.margin='5px 4px';
+   b.onclick=fn;
+   return b;
+ }
+
+ let page=0;
+
+ async function list(){
+   box.replaceChildren();
+   add('h3','สินค้าในร้าน');
+
+   const msg=add('p','กำลังโหลด…');
+
+   const r=await dbp()
+    .select('*')
+    .eq('shop_id',row.id)
+    .order('created_at',{ascending:false})
+    .order('id')
+    .range(page*6,page*6+6);
+
+   if(!live()||!msg.isConnected)return;
+
+   if(r.error){
+     msg.textContent='โหลดสินค้าไม่ได้';
+     return;
+   }
+
+   msg.textContent=r.data.length?
+     '':'ยังไม่มีสินค้า';
+
+   if(own)
+     btn('＋ เพิ่มสินค้า',()=>editItem());
+
+   for(const p of r.data.slice(0,6)){
+     add('hr');
+
+     const img=add('img');
+     img.hidden=true;
+
+     img.style.cssText=
+       'width:100%;border-radius:14px';
+
+     photos.download(
+       p.id+'.jpg',{cache:'no-store'}
+     ).then(res=>{
+
+       if(res.error||!img.isConnected)return;
+
+       const reader=new FileReader();
+
+       reader.onload=()=>{
+         img.src=reader.result;
+         img.hidden=false;
+       };
+
+       reader.readAsDataURL(res.data);
+     });
+
+     add('h3',p.name);
+
+     add('strong',
+       Number(p.price).toFixed(2)+' บาท'
+     );
+
+     add('p',
+       (!p.active?'ร่าง · ':'')+
+       (p.stock?'เหลือ '+p.stock:'สินค้าหมด')
+     );
+
+     add('p',p.description);
+
+     if(own)
+       btn('แก้ไข / ใส่รูป',()=>editItem(p));
+   }
+
+   if(page)
+     btn('ก่อนหน้า',()=>{
+       page--;
+       list();
+     });
+
+   if(r.data.length>6)
+     btn('ถัดไป',()=>{
+       page++;
+       list();
+     });
+ }
+
+ function editItem(p){
+
+   box.replaceChildren();
+
+   add('h3',p?'แก้ไขสินค้า':'เพิ่มสินค้า');
+
+   const f=add('form');
+
+   f.innerHTML=`
+    <p>ชื่อสินค้า</p>
+    <input name="title"
+      required maxlength="100">
+
+    <p>รายละเอียดสินค้า</p>
+    <textarea name="info"
+      maxlength="1500"
+      rows="4"
+      style="width:100%"></textarea>
+
+    <p>ราคา (บาท)</p>
+    <input name="cost"
+      type="number"
+      min="0.01"
+      max="99999999.99"
+      step="0.01" required>
+
+    <p>จำนวนคงเหลือ</p>
+    <input name="qty"
+      type="number"
+      min="0"
+      max="2147483647"
+      required>
+
+    <p>รูปสินค้า</p>
+    <input name="pic"
+      type="file"
+      accept="image/jpeg,image/png,image/webp">
+
+    <p>
+      <label>
+        <input name="sale"
+          type="checkbox"
+          style="width:auto">
+        เปิดขาย
+      </label>
+    </p>
+
+    <p role="status"></p>
+
+    <button type="submit">
+      บันทึกสินค้า
+    </button>
+   `;
+
+   const v=f.elements;
+
+   v.title.value=p?.name||'';
+   v.info.value=p?.description||'';
+   v.cost.value=p?.price??'';
+   v.qty.value=p?.stock??0;
+   v.sale.checked=!!p?.active;
+
+   const note=f.querySelector('[role="status"]');
+   const back=btn('กลับ',list);
+
+   let busy=false;
+
+   f.onsubmit=async e=>{
+     e.preventDefault();
+
+     if(busy||!live())return;
+
+     const data={
+       name:v.title.value.trim(),
+       description:v.info.value.trim(),
+       price:v.cost.value,
+       stock:Number(v.qty.value),
+       active:v.sale.checked
+     };
+
+     if(!data.name){
+       note.textContent='กรุณาใส่ชื่อสินค้า';
+       return;
+     }
+
+     const file=v.pic.files[0];
+
+     if(file&&file.size>5242880){
+       note.textContent='เลือกรูปไม่เกิน 5 MB';
+       return;
+     }
+
+     busy=true;
+     back.disabled=true;
+
+     note.textContent='กำลังบันทึก…';
+
+     try{
+
+       const blob=file?
+         await square(file):null;
+
+       if(!p){
+
+         p=unwrap(
+           await dbp().insert({
+             ...data,
+             shop_id:row.id,
+             active:false
+           }).select().single()
+         );
+       }
+
+       if(blob)
+         unwrap(
+           await photos.upload(
+             p.id+'.jpg',
+             blob,
+             {
+               upsert:true,
+               contentType:'image/jpeg',
+               cacheControl:'0'
+             }
+           )
+         );
+
+       unwrap(
+         await dbp()
+           .update(data)
+           .eq('id',p.id)
+           .select('id')
+           .single()
+       );
+
+       if(live()){
+         toast('บันทึกสินค้าแล้ว');
+         page=0;
+         list();
+       }
+
+     }catch{
+
+       note.textContent=
+         'บันทึกไม่ครบ ตรวจรูปและรายการในร้านก่อนเพิ่มใหม่';
+
+     }finally{
+
+       busy=false;
+       back.disabled=false;
+     }
+   };
+
+   if(p)
+     btn('ลบสินค้า',async()=>{
+
+       if(busy||!live()||
+         !confirm('ลบ '+p.name+' และรูปถาวร?'))
+         return;
+
+       busy=true;
+       back.disabled=true;
+
+       try{
+
+         unwrap(
+           await photos.remove([p.id+'.jpg'])
+         );
+
+         unwrap(
+           await dbp()
+             .delete()
+             .eq('id',p.id)
+             .select('id')
+             .single()
+         );
+
+         page=0;
+         list();
+
+       }catch{
+
+         note.textContent=
+           'ลบไม่ครบ กรุณาตรวจสอบรายการอีกครั้ง';
+
+       }finally{
+
+         busy=false;
+         back.disabled=false;
+       }
+     });
+
+   box.scrollIntoView({block:'nearest'});
+ }
+
+ list();
+});
+// End Products
 // PadShop Art
 if(!root.querySelector('.psArt')){
   const panel=document.createElement('section');
