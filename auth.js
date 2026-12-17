@@ -1,6 +1,47 @@
 // PadShop — ระบบสมาชิกและรูปโปรไฟล์ส่วนตัว
 (async function () {
   let client;
+  // PadShop Social Style
+{
+  const s=document.createElement('style');
+  s.textContent=`
+
+#feed .padClip > div:has(>button:nth-of-type(3)){
+  top:62%!important;
+  bottom:auto!important;
+  right:6px!important;
+  transform:translateY(-50%)!important;
+  background:none!important;
+  box-shadow:none!important;
+  gap:6px!important;
+  z-index:3;
+}
+
+#feed .padClip > div:has(>button:nth-of-type(3)) > button{
+  background:none!important;
+  border:0!important;
+  box-shadow:none!important;
+  backdrop-filter:none!important;
+  min-width:48px!important;
+  min-height:46px!important;
+  padding:4px!important;
+  line-height:1.15!important;
+  text-shadow:0 1px 3px #0009;
+}
+
+#feed .padClip > div:has(>button:nth-of-type(3)) > button:nth-of-type(-n+2)::first-line,
+#feed .padClip > div:has(>button:nth-of-type(3)) > button:nth-of-type(-n+2) > span:first-child{
+  font-size:24px!important;
+}
+
+#feed .padClip .details{
+  padding-right:76px!important;
+}
+
+`;
+  document.head.append(s);
+}
+// End Social Style
   // PadShop Shop
 {
 const profileBefore=openProfile;
