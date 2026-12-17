@@ -1,6 +1,228 @@
 // PadShop — ระบบสมาชิกและรูปโปรไฟล์ส่วนตัว
 (async function () {
   let client;
+  // PadShop Cart
+function cartNode(parent,tag,label,action){
+ const n=document.createElement(tag);
+ n.textContent=label;
+ if(action){
+  n.type='button';
+  n.style.cssText='margin:4px 4px 6px 0;padding:10px 13px;min-width:44px';
+  n.onclick=action;
+ }
+ parent.append(n);
+ return n;
+}
+
+function cartOffer(box,p,own){
+ const uid=member;
+
+ const note=cartNode(
+  box,'p',
+  own?'ทดลองในบัญชีเจ้าของร้าน':''
+ );
+
+ const b=cartNode(
+  box,'button',
+  '🛒 เพิ่มลงตะกร้า',
+  async()=>{
+   if(!uid)return loginForm();
+   if(member!==uid||b.disabled)return;
+
+   b.disabled=true;
+   note.textContent='กำลังเพิ่ม…';
+
+   try{
+    unwrap(await client.rpc(
+     'ps_cart_add',{
+      p_id:p.id,
+      p_qty:1
+     }
+    ));
+
+    if(member===uid&&box.isConnected)
+     note.textContent='✅ เพิ่มลงตะกร้าแล้ว';
+
+   }catch{
+    note.textContent=
+     'ตรวจสอบตะกร้า จำนวนอาจเกินสต็อก';
+
+   }finally{
+    b.disabled=false;
+   }
+  }
+ );
+
+ b.disabled=p.stock<1;
+
+ cartNode(
+  box,'button',
+  'ดูตะกร้า',
+  cartOpen
+ );
+}
+
+async function cartOpen(){
+ const uid=member;
+ if(!uid)return loginForm();
+
+ show('<section id="psCartBox" style="color:#222;max-height:67dvh;overflow:auto;padding-right:32px;overflow-wrap:anywhere"></section>');
+
+ const box=el('psCartBox');
+
+ const live=()=>
+  box.isConnected&&
+  dlg.open&&member===uid;
+
+ const add=(...args)=>
+  cartNode(box,...args);
+
+ const db=()=>
+  client.from('ps_cart_items');
+
+ const money=v=>
+  (v/100).toFixed(2)+' บาท';
+
+ let busy=false;
+
+ add('h2','🛒 ตะกร้าของฉัน');
+
+ const note=add(
+  'p','กำลังโหลด…'
+ );
+
+ async function change(r,qty){
+  if(!live()||busy)return;
+  busy=true;
+
+  try{
+   const q=qty?
+    db().update({qty}):
+    db().delete();
+
+   unwrap(await q
+    .eq('user_id',uid)
+    .eq('product_id',r.product_id)
+    .eq('qty',r.qty)
+    .select('product_id')
+    .single()
+   );
+
+   if(live())await cartOpen();
+
+  }catch{
+   note.textContent=
+    'ตรวจสอบจำนวนอีกครั้ง';
+
+   box.scrollTop=0;
+   add('button','โหลดใหม่',cartOpen);
+
+  }finally{
+   busy=false;
+  }
+ }
+
+ try{
+  const rows=unwrap(
+   await db()
+   .select('product_id,qty,p:ps_products(name,price,stock,active,s:ps_shops(owner_id,is_open))')
+   .eq('user_id',uid)
+  );
+
+  if(!live())return;
+
+  note.textContent=rows.length?
+   'ยังไม่จองสินค้าและไม่ตัดสต็อก':
+   'ตะกร้ายังว่าง';
+
+  let total=0,test=0;
+
+  for(const r of rows){
+   const p=r.p;
+
+   const own=
+    p?.s?.owner_id===uid;
+
+   const ok=p&&
+    p.stock>=r.qty&&
+    (own||(p.active&&p.s?.is_open));
+
+   add('hr','');
+
+   add('strong',
+    p?.name||'สินค้าไม่พร้อมแสดง'
+   );
+
+   if(ok){
+    const sum=
+     Math.round(Number(p.price)*100)
+     *r.qty;
+
+    if(own)test+=sum;
+    else total+=sum;
+
+    add('p',
+     (own?'ทดลอง · ':'')+
+     r.qty+' × '+p.price+
+     ' = '+money(sum)
+    );
+
+   }else{
+    add('p',
+     'ไม่พร้อมขายหรือสต็อกไม่พอ'
+    );
+   }
+
+   add('button','−',
+    ()=>change(r,r.qty-1)
+   ).disabled=
+    r.qty<=1||!p||
+    p.stock<r.qty-1;
+
+   add('span',' '+r.qty+' ');
+
+   add('button','+',
+    ()=>change(r,r.qty+1)
+   ).disabled=
+    !ok||r.qty>=Math.min(999,p.stock);
+
+   add('button','ลบ',
+    ()=>change(r,0)
+   );
+  }
+
+  if(test)
+   add('h3','ยอดทดลอง '+money(test));
+
+  if(total)
+   add('h3','รวม '+money(total));
+
+ }catch{
+  note.textContent=
+   'โหลดตะกร้าไม่ได้';
+
+  add('button','ลองใหม่',cartOpen);
+ }
+}
+
+document.addEventListener('click',e=>{
+ const b=e.target.closest(
+  'button,a,[role="button"],nav > *'
+ );
+
+ if(!b||
+  b.textContent.replace(
+   /[🛒\s\uFE0F]/gu,''
+  )!=='ตะกร้า'
+ )return;
+
+ e.preventDefault();
+ e.stopImmediatePropagation();
+
+ cartOpen();
+},true);
+
+// End Cart
   // PadShop Pins
 {
  const make=buildClip;
