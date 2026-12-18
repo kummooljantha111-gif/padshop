@@ -1,6 +1,744 @@
 // PadShop — ระบบสมาชิกและรูปโปรไฟล์ส่วนตัว
 (async function () {
   let client;
+  // PadShop Chat Button
+
+function dmMount(){
+
+ const cards=document.querySelectorAll(
+ '#feed .padClip[data-creator]'
+ );
+
+ cards.forEach(card=>{
+
+ const bar=card.querySelector(
+ '.psCleanRail,.rail'
+ );
+
+ if(!bar||bar.querySelector('.dmGold'))
+ return;
+
+ const b=document.createElement('button');
+
+ b.type='button';
+ b.className='dmGold';
+ b.setAttribute('aria-label','แชท');
+ b.title='แชทส่วนตัว';
+
+ b.innerHTML=`
+ <svg width="34" height="34"
+ viewBox="0 0 40 40"
+ aria-hidden="true">
+
+ <circle cx="20" cy="20" r="18"
+ fill="#30105b"
+ stroke="#ffda75"
+ stroke-width="1.5"/>
+
+ <rect x="8" y="12"
+ width="24" height="17"
+ rx="4"
+ fill="#48157d"
+ stroke="#ffe398"
+ stroke-width="2"/>
+
+ <path d="M9 14 L20 22 L31 14"
+ fill="none"
+ stroke="#ffdf83"
+ stroke-width="2.3"
+ stroke-linecap="round"
+ stroke-linejoin="round"/>
+
+ </svg>
+ <em hidden></em>
+ `;
+
+ b.onclick=e=>{
+ e.preventDefault();
+ e.stopPropagation();
+
+ if(typeof dmOpen==='function'){
+ dmOpen(card.dataset.creator);
+ }
+ };
+
+ bar.append(b);
+
+ });
+
+ const anchor=document.getElementById(
+ 'memberEmail'
+ );
+
+ if(anchor &&
+ !document.getElementById('dmInbox')){
+
+ const b=document.createElement('button');
+
+ b.id='dmInbox';
+ b.type='button';
+ b.className='dmInbox';
+
+ b.textContent='✉ กล่องข้อความและเพื่อน';
+
+ b.onclick=()=>{
+ if(typeof dmOpen==='function'){
+ dmOpen();
+ }
+ };
+
+ anchor.before(b);
+ }
+}
+
+function dmCounts(total){
+
+ document.querySelectorAll(
+ '.dmGold em'
+ ).forEach(e=>{
+
+ e.hidden=total<=0;
+
+ e.textContent=total>99
+ ?'99+':String(total);
+
+ });
+}
+
+queueMicrotask(()=>{
+
+ const watch=new MutationObserver(()=>{
+ queueMicrotask(dmMount);
+ });
+
+ ['feed','content'].forEach(id=>{
+
+ const target=document.getElementById(id);
+
+ if(target){
+ watch.observe(target,{
+ childList:true
+ });
+ }
+
+ });
+
+ dmMount();
+
+});
+
+// End Chat Button
+  // PadShop Chat Style
+{
+const ds=document.createElement('style');
+ds.textContent=`
+#feed .padClip :is(.psCleanRail,.rail)>button.dmGold{
+position:absolute!important;
+top:calc(100% + 8px)!important;
+left:0!important;
+display:grid!important;
+place-items:center;
+background:transparent!important;
+pointer-events:auto;
+}
+.dmGold svg{
+filter:drop-shadow(0 1px 4px #381368);
+pointer-events:none;
+}
+.dmGold em{
+position:absolute;
+right:0;top:0;
+background:#ed2348;
+color:white;
+border-radius:20px;
+padding:0 5px;
+font:700 12px/18px sans-serif;
+}
+#popup:has(#dmPanel){
+background:linear-gradient(150deg,#301450,#091333 65%);
+color:white;
+padding:16px;
+border:1px solid #eac778;
+border-radius:24px;
+}
+#popup:has(#dmPanel) .close{
+background:#ffffff15;
+color:#ffda78;
+}
+#dmPanel{
+clear:both;
+color:white;
+max-height:72dvh;
+overflow:auto;
+overflow-wrap:anywhere;
+}
+#dmPanel h3{
+color:#ffdc89;
+margin:8px 0;
+}
+#dmPanel button,.dmInbox{
+background:#492477;
+color:white;
+padding:10px;
+margin:3px;
+font-size:14px;
+border-radius:14px;
+border:1px solid #bd91ff55;
+}
+#dmPanel .dmRow{
+width:98%;
+text-align:left;
+padding:14px;
+}
+#dmPanel .gold{
+background:linear-gradient(120deg,#fff0a8,#edb64f);
+color:#201335;
+font-weight:bold;
+}
+#dmPanel .log{
+max-height:34dvh;
+overflow:auto;
+min-height:90px;
+padding:8px 0;
+}
+#dmPanel .bubble{
+width:fit-content;
+max-width:85%;
+border-radius:16px;
+background:#253b68;
+margin:6px 0;
+padding:9px 13px;
+white-space:pre-wrap;
+color:white;
+}
+#dmPanel .mine{
+margin-left:auto;
+background:linear-gradient(120deg,#6035ac,#982b87);
+}
+#dmPanel form{
+display:flex;
+align-items:center;
+gap:4px;
+}
+#dmPanel input{
+flex:1;
+min-width:0;
+background:#121833;
+color:white;
+border:1px solid #ffd57488;
+border-radius:20px;
+padding:12px;
+}
+#dmPanel small{
+color:#e5cfff;
+display:block;
+margin:6px;
+}
+`;
+document.head.append(ds);
+}
+// End Chat Style
+  // PadShop Chat Inbox
+
+async function dmAPI(op,peer=null,txt=''){
+ const {data,error}=await client.rpc(
+ 'ps_chat',{op,peer,txt}
+ );
+ if(error)throw error;
+ return data;
+}
+
+function dmNode(parent,tag,text,cls=''){
+ const n=document.createElement(tag);
+ n.className=cls;
+ n.textContent=text;
+ parent.append(n);
+ return n;
+}
+
+function dmBtn(parent,text,action,cls=''){
+ const b=dmNode(parent,'button',text,cls);
+ b.type='button';
+ b.onclick=action;
+ return b;
+}
+
+let dmTurn=0;
+let dmPoll=null;
+
+async function dmOpen(peer=null){
+
+ const uid=member;
+
+ if(!uid)return loginForm();
+
+ if(peer===uid)peer=null;
+
+ const turn=++dmTurn;
+
+ clearInterval(dmPoll);
+
+ show('<section id="dmPanel"></section>');
+
+ const root=document.getElementById('dmPanel');
+
+ const live=()=>root.isConnected
+ &&dlg.open
+ &&member===uid
+ &&turn===dmTurn;
+
+ if(peer){
+ if(typeof dmRoom==='function'){
+ return dmRoom(root,peer,uid,live);
+ }
+ dmNode(root,'p','กำลังเตรียมห้องสนทนา');
+ return;
+ }
+
+ dmNode(root,'h3','✉ กล่องข้อความ');
+
+ dmNode(root,'small',
+ 'เพื่อนและข้อความส่วนตัว');
+
+ const list=dmNode(root,'div','');
+
+ list.textContent='กำลังโหลด…';
+
+ async function load(){
+
+ if(!live()||document.hidden)return;
+
+ try{
+
+ const rows=await dmAPI('inbox');
+
+ if(!live())return;
+
+ list.replaceChildren();
+
+ let total=0;
+
+ if(!rows.length){
+ dmNode(list,'p','ยังไม่มีข้อความ');
+ dmNode(list,'small',
+ 'เริ่มสนทนาได้จากปุ่มซองจดหมายใต้ปุ่มแชร์');
+ }
+
+ rows.forEach(x=>{
+
+ total+=Number(x.unread||0);
+
+ const b=dmBtn(
+ list,
+ x.name||'สมาชิกปัดช้อป',
+ ()=>dmOpen(x.other),
+ 'dmRow'
+ );
+
+ let info='';
+
+ if(x.blocked){
+ info='🚫 บล็อกแล้ว';
+ }else if(x.invitation){
+ info='👥 ขอเป็นเพื่อน';
+ }else if(x.request){
+ info='💌 ขออนุญาตแชท';
+ }else if(x.friends){
+ info='เพื่อน';
+ }
+
+ if(x.unread>0){
+ info+=' 🔴 '+x.unread+' ข้อความใหม่';
+ }
+
+ if(info)dmNode(b,'small',info);
+
+ });
+
+ dmCounts(total);
+
+ }catch{
+
+ if(live()){
+ list.textContent='โหลดข้อความไม่ได้';
+ }
+
+ }
+
+ }
+
+ await load();
+
+ if(live()){
+ dmPoll=setInterval(()=>{
+ if(!live()){
+ clearInterval(dmPoll);
+ return;
+ }
+ load();
+ },15000);
+ }
+
+}
+
+// End Chat Inbox
+  // PadShop Chat Room
+
+function dmRoom(root,peer,uid,live){
+
+ dmBtn(root,'‹ กล่องข้อความ',()=>dmOpen());
+
+ const title=dmNode(root,'h3','💌 แชท');
+
+ const note=dmNode(
+ root,'small','กำลังโหลด…'
+ );
+
+ const actions=dmNode(root,'div','');
+
+ const log=dmNode(root,'div','','log');
+
+ const form=dmNode(root,'form','');
+
+ const input=dmNode(form,'input','');
+
+ input.placeholder='พิมพ์ข้อความ…';
+ input.maxLength=1000;
+ input.autocomplete='off';
+
+ const send=dmNode(
+ form,'button','ส่ง','gold'
+ );
+
+ send.type='submit';
+
+ form.style.display='none';
+
+ let busy=false;
+ let previous='';
+ let version=0;
+ let seen='';
+
+ async function act(op,txt=''){
+
+ if(!live()||busy)return;
+
+ busy=true;
+ send.disabled=true;
+ ++version;
+
+ try{
+
+ await dmAPI(op,peer,txt);
+
+ if(!live())return;
+
+ if(op==='send')input.value='';
+
+ if(op==='report'){
+ alert('บันทึกรายงานแล้ว');
+ return;
+ }
+
+ if(op==='block'||op==='remove'){
+ return dmOpen();
+ }
+
+ previous='';
+ await refresh();
+
+ }catch{
+
+ if(live()){
+ note.textContent='ทำรายการไม่สำเร็จ กรุณาลองใหม่';
+ }
+
+ }finally{
+ busy=false;
+ send.disabled=false;
+ }
+
+ }
+
+ form.onsubmit=e=>{
+ e.preventDefault();
+
+ const text=input.value.trim();
+
+ if(text)act('send',text);
+ };
+
+ async function refresh(){
+
+ if(!live()||document.hidden)return;
+
+ const current=++version;
+
+ try{
+
+ const d=await dmAPI('view',peer);
+
+ if(!live()||current!==version)return;
+
+ const state=JSON.stringify(d);
+
+ if(state!==previous){
+
+ previous=state;
+
+ title.textContent=d.name||'สมาชิกปัดช้อป';
+
+ note.textContent='';
+
+ actions.replaceChildren();
+
+ log.replaceChildren();
+
+ form.style.display=d.can?'flex':'none';
+
+ if(typeof dmActions==='function'){
+ dmActions(actions,d,uid,act,note);
+ }
+
+ if(d.blocked){
+
+ note.textContent='การสนทนาถูกระงับ';
+ form.style.display='none';
+ return;
+
+ }
+
+ const rows=d.messages||[];
+
+ if(!rows.length&&d.can){
+ dmNode(log,'small','เริ่มส่งข้อความได้เลย');
+ }
+
+ rows.forEach(m=>{
+
+ dmNode(
+ log,
+ 'div',
+ m.body,
+ m.mine?'bubble mine':'bubble'
+ );
+
+ });
+
+ log.scrollTop=log.scrollHeight;
+
+ }
+
+ const rows=d.messages||[];
+ const last=rows[rows.length-1];
+
+ if(last&&last.key!==seen&&live()){
+
+ await dmAPI('seen',peer,last.key);
+
+ seen=last.key;
+ }
+
+ }catch{
+
+ if(live()&&current===version){
+ previous='';
+ note.textContent='โหลดแชทไม่ได้ กำลังลองใหม่';
+ }
+
+ }
+
+ }
+
+ refresh();
+
+ const timer=setInterval(()=>{
+
+ if(!live()){
+ clearInterval(timer);
+ return;
+ }
+
+ if(!busy)refresh();
+
+ },6000);
+
+ dmPoll=timer;
+
+}
+
+// End Chat Room
+  // PadShop Chat Actions
+
+function dmActions(box,d,uid,act,note){
+
+ function add(text,op,gold=false){
+
+ dmBtn(box,text,()=>{
+
+ if(op==='block' &&
+ !confirm('ต้องการบล็อกผู้ใช้นี้หรือไม่'))return;
+
+ if(op==='remove' &&
+ !confirm('ต้องการลบเพื่อนหรือไม่'))return;
+
+ if(op==='report' &&
+ !confirm('ต้องการรายงานผู้ใช้นี้หรือไม่'))return;
+
+ act(op);
+
+ },gold?'gold':'');
+
+ }
+
+ if(d.blocked){
+
+ if(d.mine){
+ add('ปลดบล็อก','unblock',true);
+ add('รายงาน','report');
+ }
+
+ return;
+ }
+
+ if(d.friends){
+
+ note.textContent='✓ เป็นเพื่อนกันแล้ว';
+ add('ลบเพื่อน','remove');
+
+ }else if(d.fr===uid){
+
+ add('ยกเลิกคำขอเป็นเพื่อน','decline');
+
+ }else if(d.fr){
+
+ add('รับเพื่อน','accept',true);
+ add('ปฏิเสธ','decline');
+
+ }else{
+
+ add('เพิ่มเพื่อน','friend',true);
+
+ }
+
+ if(d.req&&d.req!==uid){
+
+ add('อนุญาตให้แชท','allow',true);
+ add('ปฏิเสธแชท','deny');
+
+ }else if(!d.can){
+
+ if(d.req===uid){
+
+ note.textContent='รออนุญาตให้ส่งข้อความ';
+ add('ยกเลิกคำขอแชท','deny');
+
+ }else{
+
+ add('ขออนุญาตแชท','ask',true);
+
+ }
+
+ }else if(d.shop&&!d.friends){
+
+ note.textContent='สามารถสอบถามร้านค้าได้';
+
+ }
+
+ add('บล็อก','block');
+ add('รายงาน','report');
+
+}
+
+// PadShop Unread Messages
+
+let dmLastUser=null;
+let dmChecking=false;
+
+async function dmCheckUnread(){
+
+ if(!client||document.hidden)return;
+
+ const uid=member;
+
+ if(dmLastUser!==uid){
+
+ dmLastUser=uid;
+ dmCounts(0);
+
+ }
+
+ if(!uid||dmChecking)return;
+
+ dmChecking=true;
+
+ try{
+
+ const rows=await dmAPI('inbox');
+
+ if(uid!==member)return;
+
+ const total=rows.reduce(
+ (sum,x)=>sum+Number(x.unread||0),0
+ );
+
+ dmCounts(total);
+
+ }catch{
+
+ console.warn('PadShop chat unavailable');
+
+ }finally{
+
+ dmChecking=false;
+
+ }
+
+}
+
+queueMicrotask(()=>{
+
+ const popup=document.getElementById('popup');
+
+ if(popup){
+
+ popup.addEventListener('close',()=>{
+
+ clearInterval(dmPoll);
+ dmCheckUnread();
+
+ });
+
+ }
+
+ document.addEventListener(
+ 'visibilitychange',()=>{
+
+ if(!document.hidden){
+
+ dmMount();
+ dmCheckUnread();
+
+ }
+
+ });
+
+ setTimeout(dmCheckUnread,4000);
+
+ setInterval(()=>{
+
+ if(!document.hidden){
+
+ dmMount();
+ dmCheckUnread();
+
+ }
+
+ },60000);
+
+});
+
+// End PadShop Chat System
   // PadShop Clean Feed UI
 {
 const style=document.createElement('style');
