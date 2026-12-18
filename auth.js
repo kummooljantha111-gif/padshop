@@ -556,7 +556,165 @@ function dmRoom(root,peer,uid,live){
  send.type='submit';
 
  form.style.display='none';
+// PadShop Messenger Theme
+{
+form.classList.add('psChatComposer');
+log.classList.add('psChatMessages');
+title.classList.add('psChatTitle');
 
+if(!document.getElementById('psMessengerTheme')){
+
+const theme=document.createElement('style');
+theme.id='psMessengerTheme';
+
+theme.textContent=`
+
+/* พื้นหลังห้องสนทนา */
+#popup #dmPanel:has(.psChatComposer){
+background:#f8f7fc!important;
+color:#202124!important;
+}
+
+/* ชื่อคู่สนทนา */
+#popup #dmPanel .psChatTitle{
+color:#231d30!important;
+font-size:19px!important;
+font-weight:700!important;
+margin:8px 0!important;
+}
+
+/* พื้นที่ข้อความ */
+#popup #dmPanel .psChatMessages{
+background:linear-gradient(
+180deg,#f8f7fc,#eeeaf6
+)!important;
+border:none!important;
+border-radius:16px!important;
+padding:12px!important;
+overflow-y:auto!important;
+overflow-wrap:anywhere;
+min-height:0;
+flex:1;
+}
+
+/* ข้อความของเรา */
+#popup #dmPanel .psChatMessages .mine{
+background:linear-gradient(
+135deg,#8050df,#6534c5
+)!important;
+color:white!important;
+border-radius:22px 22px 5px 22px!important;
+padding:10px 15px!important;
+max-width:80%!important;
+width:fit-content;
+margin:5px 0 5px auto!important;
+font-size:16px!important;
+line-height:1.5;
+overflow-wrap:anywhere;
+}
+
+/* เวลาใต้ข้อความ */
+#popup #dmPanel .mine small{
+color:#f1eaff!important;
+font-size:11px!important;
+}
+
+/* แถบพิมพ์ข้อความ */
+#popup #dmPanel form.psChatComposer{
+background:white!important;
+padding:9px 6px!important;
+border-top:1px solid #ece8f2!important;
+gap:6px!important;
+align-items:center!important;
+}
+
+/* ช่องพิมพ์ข้อความ */
+#popup #dmPanel .psChatComposer input{
+background:#f0edf4!important;
+color:#242127!important;
+border:none!important;
+border-radius:28px!important;
+padding:12px 14px!important;
+font-size:16px!important;
+min-width:0!important;
+flex:1!important;
+}
+
+#popup #dmPanel .psChatComposer input::placeholder{
+color:#77717f!important;
+}
+
+/* ปุ่มส่งข้อความ */
+#popup #dmPanel .psChatComposer button{
+background:transparent!important;
+color:#713ac9!important;
+border:none!important;
+box-shadow:none!important;
+padding:5px!important;
+min-width:40px!important;
+min-height:44px!important;
+font-size:23px!important;
+cursor:pointer;
+}
+
+#popup #dmPanel .psChatComposer button:disabled{
+opacity:.45;
+}
+
+`;
+
+document.head.append(theme);
+}
+
+input.placeholder='ข้อความ';
+send.textContent='➤';
+send.setAttribute('aria-label','ส่งข้อความ');
+
+const smile=document.createElement('button');
+smile.type='button';
+smile.textContent='😊';
+smile.setAttribute('aria-label','เพิ่มอีโมจิ');
+
+smile.onclick=()=>{
+if(input.value.length+2<=input.maxLength){
+input.setRangeText(
+'😊',
+input.selectionStart,
+input.selectionEnd,
+'end'
+);
+input.dispatchEvent(
+new Event('input',{bubbles:true})
+);
+}
+input.focus();
+};
+
+form.insertBefore(smile,send);
+
+const star=document.createElement('button');
+star.type='button';
+star.textContent='⭐';
+star.setAttribute('aria-label','เพิ่มดาว');
+
+star.onclick=()=>{
+if(input.value.length+1<=input.maxLength){
+input.setRangeText(
+'⭐',
+input.selectionStart,
+input.selectionEnd,
+'end'
+);
+input.dispatchEvent(
+new Event('input',{bubbles:true})
+);
+}
+input.focus();
+};
+
+form.append(star);
+}
+// End PadShop Messenger Theme
  let busy=false;
  let previous='';
  let version=0;
