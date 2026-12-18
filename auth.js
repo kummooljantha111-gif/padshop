@@ -1,6 +1,535 @@
 // PadShop — ระบบสมาชิกและรูปโปรไฟล์ส่วนตัว
 (async function () {
   let client;
+  // PadShop Clean Feed UI
+{
+const style=document.createElement('style');
+
+style.textContent=`
+
+/* สมาชิก */
+header > .badge{
+ width:38px!important;
+ height:38px!important;
+ padding:0!important;
+ border-radius:50%!important;
+ background:rgba(0,0,0,.25)!important;
+ display:grid!important;
+ place-items:center!important;
+ font-size:0!important;
+ color:white!important;
+}
+
+header > .badge::before{
+ content:"";
+ width:21px;
+ height:21px;
+ background:center/contain no-repeat
+ url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2'%3E%3Ccircle cx='12' cy='7' r='4'/%3E%3Cpath d='M4 21v-2a8 7 0 0 1 16 0v2'/%3E%3C/svg%3E");
+}
+
+/* ปุ่มเสียง */
+#feed .padClip .sound{
+ position:absolute!important;
+ top:70px!important;
+ right:19px!important;
+ width:40px!important;
+ height:40px!important;
+ padding:0!important;
+ border:0!important;
+ border-radius:50%!important;
+ background:rgba(0,0,0,.25)!important;
+ display:grid!important;
+ place-items:center!important;
+ font-size:0!important;
+ z-index:4!important;
+}
+
+#feed .padClip .sound::before{
+ content:"";
+ width:21px;
+ height:21px;
+ background:center/contain no-repeat
+ var(--psSpeaker);
+}
+
+/* ปุ่มกลางจอ */
+#feed .padClip .tap span{
+ background:rgba(0,0,0,.38)!important;
+ border-radius:30px!important;
+ font-size:14px!important;
+ padding:9px 16px!important;
+}
+
+#feed .padClip .tap span[hidden],
+#feed .padClip .tap span:empty,
+#feed .padClip.psPlaying .tap span,
+#feed .padClip .tap span.psLoading{
+ display:none!important;
+}
+
+/* แถบด้านขวา */
+#feed .padClip > div.psCleanRail{
+ position:absolute!important;
+ top:53%!important;
+ right:7px!important;
+ bottom:auto!important;
+ transform:translateY(-50%)!important;
+ display:flex!important;
+ flex-direction:column!important;
+ align-items:center!important;
+ justify-content:center!important;
+ gap:clamp(7px,1.6dvh,14px)!important;
+ width:48px!important;
+ background:transparent!important;
+ box-shadow:none!important;
+ z-index:3!important;
+}
+
+#feed .padClip > div.psCleanRail > button{
+ width:48px!important;
+ height:50px!important;
+ min-width:48px!important;
+ min-height:50px!important;
+ background:transparent!important;
+ box-shadow:none!important;
+ border:0!important;
+ padding:0!important;
+ margin:0!important;
+ color:white!important;
+ text-align:center!important;
+ font-size:13px!important;
+ line-height:1.2!important;
+ text-shadow:0 1px 4px #0009;
+}
+
+#feed .padClip .psCleanRail
+> button:nth-child(-n+2)::first-line{
+ font-size:25px!important;
+}
+
+/* รูปโปรไฟล์ */
+#feed .padClip .psCleanRail .psFace{
+ position:relative!important;
+ inset:auto!important;
+ transform:none!important;
+ order:-1!important;
+ display:grid!important;
+ place-items:center!important;
+ margin:0!important;
+ padding:0!important;
+}
+
+/* ปุ่มแชร์ */
+#feed .padClip .psCleanRail
+> button:nth-child(3) small{
+ display:none!important;
+}
+
+#feed .padClip .psCleanRail
+> button:nth-child(3) svg{
+ width:26px!important;
+ height:26px!important;
+ display:block!important;
+ margin:auto!important;
+}
+
+/* ข้อมูลใต้คลิป */
+#feed .padClip .details{
+ display:grid!important;
+ grid-template-columns:minmax(0,1fr) auto;
+ align-items:center;
+ gap:4px 7px;
+ position:absolute!important;
+ bottom:0!important;
+ left:0!important;
+ width:100%!important;
+ box-sizing:border-box!important;
+ padding:85px 65px 15px 15px!important;
+ background:linear-gradient(
+  to bottom,
+  transparent,
+  rgba(0,0,0,.36) 40%,
+  rgba(0,0,0,.80) 100%
+ )!important;
+ color:white!important;
+ text-shadow:0 1px 3px #0008!important;
+}
+
+/* ชื่อร้าน */
+#feed .padClip .details strong{
+ grid-column:1;
+ grid-row:1;
+ min-width:0;
+ overflow:hidden;
+ font-size:13px!important;
+}
+
+#feed .padClip .details .psAuthor{
+ display:block!important;
+ width:100%!important;
+ max-width:100%!important;
+ background:none!important;
+ border:0!important;
+ padding:4px 0!important;
+ margin:0!important;
+ color:rgba(255,255,255,.9)!important;
+ font-size:13px!important;
+ font-weight:600!important;
+ text-align:left!important;
+ white-space:nowrap!important;
+ overflow:hidden!important;
+ text-overflow:ellipsis!important;
+}
+
+/* วันที่ */
+#feed .padClip .details > small{
+ grid-column:2;
+ grid-row:1;
+ font-size:11px!important;
+ color:rgba(255,255,255,.72)!important;
+ margin:0!important;
+ white-space:nowrap!important;
+}
+
+/* คำบรรยาย */
+#feed .padClip .details .desc{
+ grid-column:1 / 3;
+ grid-row:2;
+ font-size:14px!important;
+ font-weight:400!important;
+ line-height:1.5!important;
+ margin:0!important;
+ min-width:0;
+ color:white!important;
+ overflow-wrap:anywhere;
+}
+
+#feed .padClip .desc:not(.expanded){
+ display:-webkit-box!important;
+ -webkit-line-clamp:2!important;
+ -webkit-box-orient:vertical!important;
+ overflow:hidden!important;
+}
+
+#feed .padClip .desc.expanded{
+ display:block!important;
+ max-height:26dvh!important;
+ overflow:auto!important;
+}
+
+/* อ่านต่อ */
+#feed .padClip .details .more{
+ grid-column:1 / 3;
+ grid-row:3;
+ justify-self:start;
+ background:transparent!important;
+ padding:3px 0!important;
+ color:white!important;
+ font-size:13px!important;
+ font-weight:600!important;
+}
+
+/* ป้ายสินค้า */
+#feed .padClip .details .psCleanProduct{
+ grid-column:1 / 3;
+ grid-row:4;
+ display:flex!important;
+ align-items:center!important;
+ gap:7px!important;
+ width:100%!important;
+ max-width:100%!important;
+ min-width:0!important;
+ min-height:42px!important;
+ box-sizing:border-box!important;
+ padding:4px 5px 4px 10px!important;
+ margin:5px 0 0!important;
+ border:1px solid #ffffff35!important;
+ border-radius:13px!important;
+ background:rgba(24,24,24,.66)!important;
+ color:white!important;
+ font-size:13px!important;
+ text-align:left!important;
+ overflow:hidden!important;
+ pointer-events:auto!important;
+}
+
+#feed .psCleanProduct > *{
+ pointer-events:none;
+}
+
+#feed .psCleanProduct .psName{
+ flex:1;
+ min-width:0;
+ overflow:hidden;
+ white-space:nowrap;
+ text-overflow:ellipsis;
+ font-size:13px;
+}
+
+#feed .psCleanProduct .psPrice{
+ color:white;
+ font-size:14px;
+ font-weight:700;
+ white-space:nowrap;
+}
+
+#feed .psCleanProduct .psBuy{
+ background:#f45132;
+ color:#fff;
+ font-size:13px;
+ font-weight:600;
+ padding:7px 12px;
+ border-radius:9px;
+ white-space:nowrap;
+}
+
+#feed .psCleanProduct .psDraft{
+ font-size:11px;
+ color:#ffcf99;
+ white-space:nowrap;
+}
+
+#feed .padClip .details .psCleanProduct[hidden],
+#feed .padClip .details .psCleanProduct.psPrivate,
+#feed .padClip .details .more[hidden]{
+ display:none!important;
+}
+
+@media(max-height:520px){
+ #feed .padClip .details{
+  padding-top:35px!important;
+  gap:2px 6px;
+ }
+ #feed .padClip > div.psCleanRail{
+  gap:3px!important;
+ }
+}
+
+`;
+
+const makeIcon=d=>
+ 'url("data:image/svg+xml,'+
+ encodeURIComponent(
+ '<svg xmlns="http://www.w3.org/2000/svg" '+
+ 'viewBox="0 0 24 24" fill="none" '+
+ 'stroke="white" stroke-width="2" '+
+ 'stroke-linecap="round" '+
+ 'stroke-linejoin="round">'+
+ '<path d="'+d+'"/></svg>'
+ )+'")';
+
+function cleanClip(card){
+
+ if(card.dataset.psClean)return;
+
+ const v=card.querySelector('video');
+ const sound=card.querySelector('.sound');
+ const tip=card.querySelector('.tap span');
+ const details=card.querySelector('.details');
+
+ if(!v||!sound||!details)return;
+
+ card.dataset.psClean='1';
+
+ function updateSound(){
+
+  const path=v.muted?
+   'M3 9h4l5-4v14l-5-4H3z M16 10l5 5m0-5l-5 5':
+   'M3 9h4l5-4v14l-5-4H3z M16 9q3 3 0 6m3-9q6 6 0 12';
+
+  sound.style.setProperty(
+   '--psSpeaker',
+   makeIcon(path)
+  );
+
+  sound.setAttribute(
+   'aria-label',
+   v.muted?'เปิดเสียง':'ปิดเสียง'
+  );
+
+ }
+
+ function updatePlay(){
+
+  card.classList.toggle(
+   'psPlaying',
+   !v.paused&&!v.ended&&!v.error
+  );
+
+  if(tip){
+   tip.classList.toggle(
+    'psLoading',
+    tip.textContent.includes('กำลังโหลด')
+   );
+  }
+
+ }
+
+ v.addEventListener(
+  'volumechange',updateSound
+ );
+
+ for(const event of [
+  'play','playing','pause',
+  'ended','error'
+ ]){
+  v.addEventListener(event,updatePlay);
+ }
+
+ if(tip){
+  new MutationObserver(updatePlay)
+   .observe(tip,{
+    childList:true,
+    characterData:true,
+    subtree:true
+   });
+ }
+
+ updateSound();
+ updatePlay();
+
+ const rail=card.querySelector(
+  ':scope > div:has(>button:nth-of-type(3))'
+ );
+
+ if(rail){
+  rail.classList.add('psCleanRail');
+
+  const share=rail.querySelector(
+   'button:nth-of-type(3)'
+  );
+
+  if(share){
+   share.setAttribute(
+    'aria-label','แชร์คลิป'
+   );
+  }
+ }
+
+ const pin=details.querySelector(
+  ':scope > button:first-child:not(.more)'
+ );
+
+ if(!pin)return;
+
+ pin.classList.add('psCleanProduct');
+
+ function drawProduct(){
+
+  const raw=pin.textContent
+   .trim()
+   .replace(/^🛒\s*/,'');
+
+  const draft=raw.startsWith('ร่าง · ');
+
+  const own=!!member&&
+   card.dataset.creator===member;
+
+  pin.classList.toggle(
+   'psPrivate',draft&&!own
+  );
+
+  const match=raw.match(
+   /^([\s\S]+)\s·\s฿([\d.,]+)(\s·\sหมด)?$/
+  );
+
+  if(!match)return;
+
+  observer.disconnect();
+
+  pin.replaceChildren();
+
+  function part(cls,text){
+   const x=document.createElement('span');
+   x.className=cls;
+   x.textContent=text;
+   pin.append(x);
+  }
+
+  if(draft&&own){
+   part('psDraft','ร่าง');
+  }
+
+  part(
+   'psName',
+   match[1].replace(/^ร่าง · /,'')
+  );
+
+  part('psPrice','฿'+match[2]);
+
+  part(
+   'psBuy',
+   match[3]?'หมด':
+   draft&&own?'จัดการ':'ซื้อ'
+  );
+
+  observer.observe(pin,{
+   childList:true
+  });
+
+ }
+
+ const observer=new MutationObserver(
+  drawProduct
+ );
+
+ observer.observe(pin,{
+  childList:true
+ });
+
+ drawProduct();
+
+}
+
+queueMicrotask(()=>{
+
+ document.head.append(style);
+
+ const feed=document.getElementById('feed');
+
+ const badge=document.querySelector(
+  'header > .badge'
+ );
+
+ if(badge){
+
+  function badgeLabel(){
+   badge.setAttribute(
+    'aria-label',
+    badge.textContent.trim()
+   );
+  }
+
+  badgeLabel();
+
+  new MutationObserver(badgeLabel)
+   .observe(badge,{
+    childList:true,
+    characterData:true,
+    subtree:true
+   });
+
+ }
+
+ if(!feed)return;
+
+ function updateFeed(){
+  feed.querySelectorAll('.padClip')
+   .forEach(cleanClip);
+ }
+
+ new MutationObserver(updateFeed)
+  .observe(feed,{
+   childList:true
+  });
+
+ updateFeed();
+
+});
+
+}
+// End PadShop Clean Feed UI
   // PadShop Cart
 function cartNode(parent,tag,label,action){
  const n=document.createElement(tag);
