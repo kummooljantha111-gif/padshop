@@ -2,7 +2,33 @@
 <html lang="th">
 <head>
  <script defer src="./auth.js?v=4"></script>
- 
+ <style>
+#popup:has(.psDemo) #dmPanel .psDemo{
+position:fixed!important;
+inset:0!important;
+height:var(--dmH,100dvh)!important;
+width:100%!important;
+border-radius:0!important;
+}
+#popup #dmPanel .psDemo .psHead{
+padding:12px 58px 12px 12px!important;
+gap:6px!important;
+}
+#popup:has(.psDemo) .close{
+position:absolute!important;
+top:8px!important;
+right:6px!important;
+z-index:99!important;
+color:#7944ce!important;
+}
+#popup #dmPanel .psDemo .psBar{
+padding:10px 8px calc(10px + env(safe-area-inset-bottom))!important;
+flex-shrink:0;
+}
+#popup #dmPanel .psBar button{
+filter:grayscale(1) brightness(.55) sepia(1) saturate(6) hue-rotate(220deg);
+}
+ </style>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ปัดช้อป | PadShop</title>
