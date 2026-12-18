@@ -429,7 +429,264 @@ async function dmOpen(peer=null){
  &&dlg.open
  &&member===uid
  &&turn===dmTurn;
+// PadShop Personal Chat
+if(!peer && arguments[1]!==true){
 
+root.innerHTML=`
+<style>
+#popup #dmPanel .psDemo{
+display:flex;
+flex-direction:column;
+height:calc(var(--dmH,100dvh) - 90px);
+min-height:230px;
+background:linear-gradient(160deg,#faf9ff,#eee9f7);
+color:#252035;
+border-radius:16px;
+overflow:hidden;
+}
+
+#popup #dmPanel .psHead{
+display:flex;
+align-items:center;
+gap:10px;
+padding:14px 10px;
+background:white;
+}
+
+#popup #dmPanel .psAvatar{
+width:43px;
+height:43px;
+border-radius:50%;
+background:linear-gradient(135deg,#a477ee,#6535bc);
+display:grid;
+place-items:center;
+font-size:22px;
+}
+
+#popup #dmPanel .psName{
+flex:1;
+font-size:18px;
+font-weight:bold;
+color:#252035;
+}
+
+#popup #dmPanel .psLog{
+flex:1;
+min-height:0;
+overflow-y:auto;
+padding:12px;
+}
+
+#popup #dmPanel .psBubble{
+background:linear-gradient(135deg,#9057e6,#7139cc);
+color:white;
+padding:11px 16px;
+border-radius:22px 22px 5px 22px;
+width:fit-content;
+max-width:80%;
+margin:8px 0 4px auto;
+overflow-wrap:anywhere;
+font-size:16px;
+}
+
+#popup #dmPanel .psTime{
+font-size:11px;
+text-align:right;
+color:#756985;
+}
+
+#popup #dmPanel .psBar{
+display:flex;
+align-items:center;
+gap:3px;
+padding:9px 5px;
+background:white;
+}
+
+#popup #dmPanel .psDemo button{
+background:transparent!important;
+color:#7139cc!important;
+border:none!important;
+box-shadow:none!important;
+padding:5px!important;
+font-size:22px!important;
+min-width:34px;
+cursor:pointer;
+}
+
+#popup #dmPanel .psBar input{
+flex:1;
+width:0;
+min-width:0;
+background:#efedf4!important;
+border:0!important;
+border-radius:25px!important;
+color:#242124!important;
+padding:12px!important;
+font-size:16px!important;
+}
+
+#popup #dmPanel .psEmoji{
+background:white;
+padding:8px;
+text-align:center;
+}
+
+#popup #dmPanel .psPhoto{
+display:block;
+max-width:75%;
+max-height:250px;
+border-radius:18px;
+margin:10px 0 5px auto;
+}
+
+#popup #dmPanel .psDemo .psInbox{
+font-size:13px!important;
+}
+</style>
+
+<div class="psDemo">
+<div class="psHead">
+<div class="psAvatar">🛍️</div>
+<div class="psName">ปัดช็อป
+<div style="font-size:11px;color:#80748e;font-weight:normal">
+ห้องทดลองส่วนตัว
+</div>
+</div>
+<button type="button" class="psInbox">
+✉ กล่องข้อความ
+</button>
+</div>
+
+<div class="psLog" aria-live="polite"></div>
+<div class="psEmoji" hidden></div>
+
+<div class="psBar">
+<button type="button" class="psPic"
+aria-label="เลือกรูป">🖼️</button>
+
+<input class="psText"
+placeholder="พิมพ์ข้อความ..."
+maxlength="1000"
+autocomplete="off">
+
+<button type="button" class="psSmile"
+aria-label="อีโมจิ">😊</button>
+
+<button type="button" class="psSend"
+aria-label="ส่งดาวหรือข้อความ">⭐</button>
+</div>
+</div>
+`;
+
+const find=s=>root.querySelector(s);
+const box=find('.psLog');
+const field=find('.psText');
+const submit=find('.psSend');
+const emojis=find('.psEmoji');
+
+find('.psInbox').onclick=()=>{
+dmOpen(null,true);
+};
+
+function stamp(){
+const time=document.createElement('div');
+time.className='psTime';
+time.textContent=new Date().toLocaleTimeString(
+'th-TH',
+{hour:'2-digit',minute:'2-digit'}
+);
+box.append(time);
+box.scrollTop=box.scrollHeight;
+}
+
+function update(){
+submit.textContent=field.value.trim()?'➤':'⭐';
+}
+
+function post(){
+if(!live())return;
+
+const text=field.value.trim()||'⭐';
+const bubble=document.createElement('div');
+
+bubble.className='psBubble';
+bubble.textContent=text;
+box.append(bubble);
+
+stamp();
+field.value='';
+emojis.hidden=true;
+update();
+field.focus();
+}
+
+field.oninput=update;
+submit.onclick=post;
+
+field.onkeydown=e=>{
+if(e.key==='Enter'&&!e.isComposing){
+e.preventDefault();
+if(field.value.trim())post();
+}
+};
+
+find('.psSmile').onclick=()=>{
+emojis.hidden=!emojis.hidden;
+};
+
+for(const icon of [
+'😊','🥰','😂','❤️','👍','🙏',
+'😍','😘','🐌','💜','🎉','⭐',
+'😆','🥺','😢','😎','🌹','💖'
+]){
+const b=document.createElement('button');
+b.type='button';
+b.textContent=icon;
+
+b.onclick=()=>{
+if(field.value.length+icon.length<=1000){
+field.value+=icon;
+update();
+}
+};
+
+emojis.append(b);
+}
+
+const picker=document.createElement('input');
+picker.type='file';
+picker.accept='image/*';
+
+find('.psPic').onclick=()=>picker.click();
+
+picker.onchange=()=>{
+const file=picker.files[0];
+
+if(!file||!file.type.startsWith('image/'))return;
+if(!live())return;
+
+const img=document.createElement('img');
+img.className='psPhoto';
+
+const url=URL.createObjectURL(file);
+
+img.onload=()=>{
+URL.revokeObjectURL(url);
+box.scrollTop=box.scrollHeight;
+};
+
+img.onerror=()=>URL.revokeObjectURL(url);
+img.src=url;
+
+box.append(img);
+stamp();
+picker.value='';
+};
+
+return;
+}
+// End PadShop Personal Chat
  if(peer){
  if(typeof dmRoom==='function'){
  return dmRoom(root,peer,uid,live);
