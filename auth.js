@@ -1,6 +1,149 @@
 // PadShop — ระบบสมาชิกและรูปโปรไฟล์ส่วนตัว
 (async function () {
   let client;
+  // PadShop Chat Light
+{
+const s=document.createElement('style');
+
+s.textContent=`
+
+#popup[open]:has(#dmPanel){
+position:fixed;
+inset:0;
+margin:0;
+width:100%;
+max-width:none;
+height:var(--dmH,100dvh);
+max-height:none;
+padding:0;
+border:0;
+border-radius:0;
+background:#fff;
+color:#182233;
+overflow:hidden;
+}
+
+#popup[open]:has(#dmPanel) .close{
+position:absolute;
+right:10px;
+top:8px;
+width:42px;
+height:42px;
+padding:0;
+background:#eef3fa;
+color:#175dcc;
+border-radius:50%;
+z-index:5;
+}
+
+#popup #content:has(#dmPanel){
+height:100%;
+}
+
+#popup #dmPanel{
+height:100%;
+max-height:none;
+color:#182233;
+display:flex;
+flex-direction:column;
+padding:8px 14px;
+padding-bottom:max(8px,env(safe-area-inset-bottom));
+}
+
+#popup #dmPanel h3{
+color:#172237;
+margin:8px 46px 8px 0;
+font-size:20px;
+line-height:28px;
+}
+
+#popup #dmPanel small{
+color:#53647b;
+}
+
+#popup #dmPanel button{
+color:#1356bd;
+background:#edf4ff;
+border:0;
+border-radius:22px;
+margin:2px;
+padding:10px 13px;
+}
+
+#popup #dmPanel>button{
+align-self:flex-start;
+}
+
+#popup #dmPanel .dmRow{
+background:white;
+color:#172237;
+border-bottom:1px solid #eee;
+border-radius:0;
+padding:16px 10px;
+}
+
+#popup #dmPanel .log,
+#popup #dmPanel>small:last-of-type+div:last-child{
+flex:1;
+overflow:auto;
+max-height:none;
+min-height:74px;
+}
+
+#popup #dmPanel .bubble{
+background:#eff1f5;
+color:#182233;
+font-size:16px;
+border-radius:20px;
+padding:10px 15px;
+}
+
+#popup #dmPanel .mine{
+background:linear-gradient(135deg,#1877f2,#0964d8);
+color:white;
+}
+
+#popup #dmPanel .gold{
+background:#0964d8;
+color:white;
+}
+
+#popup #dmPanel input{
+background:#f1f4f8;
+color:#172237;
+border:0;
+margin:0;
+font-size:16px;
+border-radius:25px;
+}
+
+#popup #dmPanel input::placeholder{
+color:#737d8e;
+}
+
+#popup #dmPanel form{
+padding-top:8px;
+border-top:1px solid #edf0f4;
+}
+
+`;
+
+document.head.append(s);
+
+const fit=()=>{
+document.documentElement.style.setProperty(
+'--dmH',
+(window.visualViewport?.height||innerHeight)+'px'
+);
+};
+
+window.visualViewport?.addEventListener(
+'resize',fit
+);
+
+fit();
+}
+// End PadShop Chat Light
   // PadShop Chat Button
 
 function dmMount(){
