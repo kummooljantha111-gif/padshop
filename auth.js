@@ -1074,7 +1074,7 @@ return;
 
 function dmRoom(root,peer,uid,live){
 
- dmBtn(root,'‹ กล่องข้อความ',()=>dmOpen());
+ dmBtn(root,'‹',()=>dmOpen());
 
  const title=dmNode(root,'h3','💌 แชท');
 
