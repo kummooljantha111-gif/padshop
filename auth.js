@@ -698,7 +698,7 @@ return;
 {
  const box=document.createElement('div');
  root.append(box);
-
+box.style.cssText='margin-top:48px;overflow-y:auto;min-height:0';
  const style=document.createElement('style');
  style.textContent=`
  #dmPanel .ps8row{
@@ -1083,7 +1083,68 @@ function dmRoom(root,peer,uid,live){
  );
 
  const actions=dmNode(root,'div','');
+const back=root.firstElementChild;
+back.setAttribute('aria-label','ย้อนกลับ');
 
+const bar=document.createElement('div');
+bar.style.cssText=`
+display:flex;
+align-items:center;
+gap:6px;
+padding-right:48px;
+min-height:48px;
+`;
+
+root.prepend(bar);
+bar.append(back,title);
+
+title.style.cssText=`
+flex:1;
+min-width:0;
+white-space:nowrap;
+overflow:hidden;
+text-overflow:ellipsis;
+`;
+
+const more=dmBtn(bar,'⋮',()=>{
+ actions.hidden=!actions.hidden;
+ more.setAttribute('aria-expanded',
+ String(!actions.hidden));
+});
+
+more.style.cssText=`
+font-size:24px;
+color:#743bc9;
+background:transparent;
+padding:4px 12px;
+`;
+
+more.setAttribute('aria-label','ตัวเลือกแชท');
+
+function tidy(){
+ const friend=
+ note.textContent==='✓ เป็นเพื่อนกันแล้ว';
+
+ note.hidden=friend;
+
+ actions.hidden=friend &&
+ [...actions.children].every(b=>
+ ['ลบเพื่อน','บล็อก','รายงาน']
+ .includes(b.textContent.trim()));
+
+ more.hidden=!actions.childElementCount;
+
+ more.setAttribute('aria-expanded',
+ String(!actions.hidden));
+}
+
+new MutationObserver(tidy)
+.observe(actions,{childList:true});
+
+new MutationObserver(tidy)
+.observe(note,{childList:true});
+
+tidy();
  const log=dmNode(root,'div','','log');
 
  const form=dmNode(root,'form','');
