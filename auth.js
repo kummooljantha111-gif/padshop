@@ -430,7 +430,7 @@ async function dmOpen(peer=null){
  &&member===uid
  &&turn===dmTurn;
 // PadShop Personal Chat
-if(!peer && arguments[1]!==true){
+if(!peer && arguments[1]==='demo'){
 
 root.innerHTML=`
 <style>
