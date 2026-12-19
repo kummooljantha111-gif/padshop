@@ -1143,7 +1143,91 @@ new MutationObserver(tidy)
 
 new MutationObserver(tidy)
 .observe(note,{childList:true});
+// PadShop Chat V11
+{
+ const face=document.createElement('div');
 
+ face.style.cssText=`
+ width:38px;
+ height:38px;
+ flex:0 0 38px;
+ border-radius:50%;
+ overflow:hidden;
+ background:#eee5ff;
+ color:#743bc9;
+ display:grid;
+ place-items:center;
+ font-size:18px;
+ font-weight:bold;
+ `;
+
+ bar.insertBefore(face,title);
+
+ const css=document.createElement('style');
+
+ css.textContent=`
+ #popup #dmPanel>small[hidden]{
+ display:none!important;
+ }
+ #popup #dmPanel .psChatTitle{
+ font-size:16px!important;
+ margin:0!important;
+ }
+ `;
+
+ root.append(css);
+
+ let loaded=false;
+
+ function updateFace(){
+ if(!loaded){
+ face.textContent=
+ Array.from(title.textContent.trim())[0]||'👤';
+ }
+ }
+
+ new MutationObserver(updateFace)
+ .observe(title,{
+ childList:true,
+ characterData:true,
+ subtree:true
+ });
+
+ updateFace();
+
+ async function loadAvatar(){
+ try{
+ const result=await client.storage
+ .from('avatars')
+ .createSignedUrl(
+ peer+'/avatar.jpg',300
+ );
+
+ if(!live()||!result.data?.signedUrl)return;
+
+ const img=new Image();
+ img.alt='';
+ img.style.cssText=`
+ width:38px!important;
+ height:38px!important;
+ border-radius:50%;
+ object-fit:cover;
+ position:static!important;
+ `;
+
+ img.onload=()=>{
+ if(!live())return;
+ loaded=true;
+ face.replaceChildren(img);
+ };
+
+ img.src=result.data.signedUrl;
+ }catch{}
+ }
+
+ loadAvatar();
+}
+// End PadShop Chat V11
 tidy();
  const log=dmNode(root,'div','','log');
 
