@@ -694,7 +694,295 @@ return;
  dmNode(root,'p','กำลังเตรียมห้องสนทนา');
  return;
  }
+// PadShop Inbox v8
+{
+ const box=document.createElement('div');
+ root.append(box);
 
+ const style=document.createElement('style');
+ style.textContent=`
+ #dmPanel .ps8row{
+ display:grid!important;
+ grid-template-columns:54px minmax(0,1fr) auto;
+ align-items:center;
+ gap:12px;
+ width:100%;
+ margin:0!important;
+ padding:14px 4px!important;
+ text-align:left;
+ background:white!important;
+ color:#222!important;
+ border:0;
+ border-radius:15px;
+ cursor:pointer;
+ }
+ #dmPanel .ps8row:active{
+ background:#f1eaff!important;
+ }
+ #dmPanel .ps8face{
+ display:grid;
+ place-items:center;
+ background:#eee5ff;
+ color:#743bc9;
+ width:54px;
+ height:54px;
+ border-radius:50%;
+ font-size:21px;
+ overflow:hidden;
+ }
+ #dmPanel .ps8row img{
+ width:54px!important;
+ height:54px!important;
+ position:static!important;
+ object-fit:cover;
+ }
+ #dmPanel .ps8row span{
+ min-width:0;
+ }
+ #dmPanel .ps8row b,
+ #dmPanel .ps8row i{
+ display:block;
+ white-space:nowrap;
+ overflow:hidden;
+ text-overflow:ellipsis;
+ font:500 17px/1.5 sans-serif;
+ }
+ #dmPanel .ps8row i{
+ font:400 15px/1.6 sans-serif;
+ color:#777;
+ }
+ #dmPanel .ps8row strong{
+ font:400 12px/1.6 sans-serif;
+ text-align:right;
+ color:#888;
+ }
+ #dmPanel .ps8row em{
+ display:table;
+ margin:4px 0 0 auto;
+ background:#ef3156;
+ border-radius:20px;
+ padding:2px 8px;
+ font-style:normal;
+ color:white;
+ }
+ #dmPanel .ps8new b,
+ #dmPanel .ps8new i{
+ font-weight:700;
+ color:#171717;
+ }
+ `;
+ root.append(style);
+
+ const photos=new Map();
+ const cache8=new Map();
+
+ const add8=(p,t,v,c='')=>{
+ const e=document.createElement(t);
+ e.className=c;
+ e.textContent=v;
+ p.append(e);
+ return e;
+ };
+
+ async function photo8(id,face){
+ try{
+ if(!photos.has(id)){
+ photos.set(id,
+ client.storage.from('avatars')
+ .createSignedUrl(id+'/avatar.jpg',300)
+ );
+ }
+
+ const result=await photos.get(id);
+ const url=result.data?.signedUrl;
+ if(!url||!live())return;
+
+ const img=new Image();
+ img.alt='';
+ img.onload=()=>{
+ if(live())face.replaceChildren(img);
+ };
+ img.src=url;
+ }catch{}
+ }
+
+ let busy8=false;
+ let prev8='';
+ let expires8=0;
+
+ async function update8(){
+ if(!live()||document.hidden||busy8)return;
+ busy8=true;
+
+ try{
+ const rows=await dmAPI('inbox');
+ if(!live())return;
+
+ const items=[];
+
+ for(let i=0;i<rows.length;i+=4){
+ await Promise.all(
+ rows.slice(i,i+4).map(async x=>{
+ if(x.other===uid)return;
+
+ const key=JSON.stringify([
+ x.changed,x.unread,x.name,x.blocked
+ ]);
+
+ let rec=cache8.get(x.other);
+
+ if(!rec||rec.key!==key||
+ Date.now()>rec.until){
+
+ const d=x.blocked
+ ?{blocked:true}
+ :await dmAPI('view',x.other);
+
+ const m=d.blocked
+ ?null:d.messages?.at(-1);
+
+ let name=x.name||d.name;
+
+ if(!name&&!d.blocked){
+ try{
+ const {data}=await client
+ .from('profiles')
+ .select('display_name')
+ .eq('id',x.other)
+ .maybeSingle();
+
+ name=data?.display_name;
+ }catch{}
+ }
+
+ rec={
+ key,
+ until:Date.now()+60000,
+ m,
+ name:name||'#'+x.other.slice(0,6),
+ blocked:!!d.blocked
+ };
+
+ cache8.set(x.other,rec);
+ }
+
+ if(rec.m||x.invitation||
+ x.request||x.blocked){
+ items.push({x,...rec});
+ }
+
+ })
+ );
+
+ if(!live())return;
+ }
+
+ items.sort((a,b)=>
+ Date.parse(b.m?.sent||b.x.changed)-
+ Date.parse(a.m?.sent||a.x.changed)
+ );
+
+ dmCounts(items.reduce(
+ (n,r)=>n+Number(r.x.unread||0),0
+ ));
+
+ const sig=JSON.stringify(
+ items.map(r=>[
+ r.x,r.name,r.m,r.blocked
+ ])
+ );
+
+ if(sig===prev8&&Date.now()<expires8)
+ return;
+
+ if(Date.now()>=expires8){
+ photos.clear();
+ expires8=Date.now()+240000;
+ }
+
+ prev8=sig;
+
+ const frag=document.createDocumentFragment();
+
+ for(const {x,m,name,blocked} of items){
+
+ const b=add8(
+ frag,'button','',
+ 'ps8row'+(x.unread?' ps8new':'')
+ );
+
+ b.type='button';
+ b.onclick=()=>dmOpen(x.other);
+
+ const face=add8(
+ b,'span',Array.from(name)[0],'ps8face'
+ );
+
+ if(!blocked)photo8(x.other,face);
+
+ const mid=add8(b,'span','');
+ add8(mid,'b',name);
+
+ add8(mid,'i',
+ blocked?'บล็อกแล้ว':
+ m?(m.mine?'คุณ: ':'')+m.body:
+ x.invitation?'ขอเป็นเพื่อน':
+ 'คำขอแชต'
+ );
+
+ const dt=new Date(
+ m?.sent||x.changed
+ );
+
+ const time=add8(b,'strong',
+ dt.toDateString()===new Date().toDateString()
+ ?dt.toLocaleTimeString('th-TH',{
+ hour:'2-digit',
+ minute:'2-digit'
+ })
+ :dt.toLocaleDateString('th-TH',{
+ day:'numeric',
+ month:'short'
+ })
+ );
+
+ if(x.unread>0){
+ add8(time,'em',
+ x.unread>99?'99+':String(x.unread)
+ );
+ }
+ }
+
+ box.replaceChildren(frag);
+
+ }catch{
+ if(live()&&!box.childElementCount){
+ prev8='';
+ const retry=add8(
+ box,'button','โหลดไม่สำเร็จ · ลองอีกครั้ง'
+ );
+ retry.type='button';
+ retry.onclick=update8;
+ }
+ }finally{
+ busy8=false;
+ }
+ }
+
+ await update8();
+
+ if(live()){
+ const timer8=setInterval(()=>{
+ if(!live())clearInterval(timer8);
+ else update8();
+ },5000);
+
+ dmPoll=timer8;
+ }
+
+ return;
+}
+// End PadShop Inbox v8
  dmNode(root,'h3','✉ กล่องข้อความ');
 
  dmNode(root,'small',
