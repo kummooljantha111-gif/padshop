@@ -1471,14 +1471,13 @@ opacity:.45;
  padding:0!important;font-size:clamp(18px,5.5vw,23px)!important;
 }
 #popup #dmPanel .psChatComposer>input{padding:10px 8px!important;width:0!important;}
-#popup #dmPanel .psDraft13:not([hidden]){
- display:flex;align-items:center;gap:9px;flex:0 0 100%;padding:6px;
- box-sizing:border-box;background:#f4efff;color:#5327a2;border-radius:14px;font-size:14px;
-}
-#popup #dmPanel .psDraft13 [hidden],#popup #dmPanel .psDraft13[hidden]{display:none!important}
-#popup #dmPanel .psDraft13 img{position:static!important;width:64px!important;height:64px!important;object-fit:contain;border-radius:9px;}
-#popup #dmPanel .psDraft13 span{flex:1;}
-
+#popup #dmPanel .psDraft16{flex:0 0 100%;min-width:0;max-width:100%;background:#f6f2ff;border-radius:14px}
+#popup #dmPanel .psDraft16[hidden]{display:none!important}
+#popup #dmPanel .psStrip16{display:flex;gap:8px;overflow-x:auto;padding:6px;align-items:center}
+#popup #dmPanel .psTile16{flex:0 0 74px;position:relative}
+#popup #dmPanel .psTile16 img{display:block;position:static!important;width:74px!important;height:74px!important;object-fit:contain;border-radius:10px;background:#e7e1f4}
+#popup #dmPanel .psChatComposer .psTile16 button{position:absolute!important;right:0;top:0;width:30px!important;height:30px!important;min-height:30px!important;background:#241635dd!important;color:white!important;font-size:16px!important;border-radius:50%!important}
+#popup #dmPanel .psStatus16{font-size:13px;color:#582c95;padding:0 9px 6px}
 #popup #dmPanel .psTray15{flex:0 0 100%;order:-1;min-width:0;background:#faf8ff;border-radius:16px;overflow:hidden}
 #popup #dmPanel .psTray15[hidden]{display:none!important}
 #popup #dmPanel .psTabs15{display:flex;align-items:center;justify-content:space-around}
@@ -1602,127 +1601,162 @@ hide15();
 
  }
 
- // PadShop Chat V13
+ // PadShop Chat V16
  {
- let draft=null, preparing=false, sequence=0;
- const panel=document.createElement('div');
- panel.className='psDraft13';
- panel.hidden=true;
- const preview=new Image();
- preview.alt='รูปที่รอส่ง';
- const status=document.createElement('span');
- status.setAttribute('role','status');
- function button(parent,icon,label){
-  const b=document.createElement('button');
-  b.type='button';
-  b.textContent=icon;
-  b.setAttribute('aria-label',label);
-  parent.append(b);
-  return b;
- }
- panel.append(preview,status);
- const cancel=button(panel,'✕','ยกเลิกรูป');
+ const queue=[], limit=10;
+ let preparing=false, progress='';
+ const panel=dmNode(form,'div','','psDraft16');
  form.prepend(panel);
- const album=button(form,'🖼️','เลือกจากคลังรูป');
- const camera=button(form,'📷','ถ่ายรูป');
+ const strip=dmNode(panel,'div','','psStrip16');
+ const status=dmNode(panel,'div','','psStatus16');
+ status.setAttribute('role','status');
+ const album=key15(form,'🖼️',()=>openPicker(false));
+ const camera=key15(form,'📷',()=>openPicker(true));
+ album.setAttribute('aria-label','เลือกรูปได้สูงสุด 10 รูป');
+ camera.setAttribute('aria-label','ถ่ายรูป');
  form.append(send);
- function clearDraft(){
-  sequence++;
-  draft=null;
-  preparing=false;
-  panel.hidden=true;
-  preview.removeAttribute('src');
-  status.textContent='';
-  send.setAttribute('aria-label','ส่งข้อความ');
+ function paint(){
+  panel.hidden=!queue.length&&!preparing&&!progress;
+  strip.replaceChildren();
+  queue.forEach((item,i)=>{
+   const tile=dmNode(strip,'div','','psTile16');
+   const img=dmNode(tile,'img','');
+   img.src=item.src;
+   img.alt='รูปที่ '+(i+1);
+   const remove=key15(tile,'✕',()=>{
+    if(busy||preparing)return;
+    const j=queue.indexOf(item);
+    if(j>=0)queue.splice(j,1);
+    paint();
+   });
+   remove.setAttribute('aria-label','เอารูปที่ '+(i+1)+' ออก');
+   remove.disabled=busy||preparing;
+  });
+  status.textContent=progress||(queue.length+' / '+limit+' รูป · พิมพ์ข้อความเพิ่มได้');
+  send.setAttribute('aria-label',queue.length?'ส่งรูปและข้อความ':'ส่งข้อความ');
+  album.disabled=camera.disabled=busy||preparing;
  }
- cancel.onclick=()=>{if(!busy)clearDraft();};
- function picker(b,capture){
+ function pick(capture){
   const p=document.createElement('input');
   p.type='file';
   p.accept=capture?'image/*':'image/jpeg,image/png,image/webp';
   if(capture)p.setAttribute('capture','environment');
+  else p.multiple=true;
   p.style.setProperty('display','none','important');
   root.append(p);
-  b.onclick=()=>{if(live()&&!busy){hide15();p.click();}};
   p.onchange=async()=>{
-   const file=p.files?.[0];
+   const files=Array.from(p.files||[]);
    p.value='';
-   if(!file||busy||!live())return;
-   clearDraft();
-   const ticket=sequence;
-   preparing=true;
-   panel.hidden=false;
-   preview.hidden=true;
-   status.textContent='กำลังเตรียมรูป…';
-   try{
-    const blob=await psChatPrepareImage(file);
-    if(ticket!==sequence||!live())return;
-    const reader=new FileReader();
-    const url=await new Promise((resolve,reject)=>{
-     reader.onload=()=>resolve(reader.result);
-     reader.onerror=()=>reject(reader.error);
-     reader.readAsDataURL(blob);
-    });
-    if(ticket!==sequence||!live())return;
-    preview.src=url;
-    preview.hidden=false;
-    draft=blob;
-    preparing=false;
-    send.setAttribute('aria-label','ส่งรูป');
-    status.textContent='แตะ ➤ เพื่อส่งรูป';
-   }catch(e){
-    if(ticket===sequence&&live()){
-     clearDraft();
-     alert(psChatImageError(e));
-    }
+   if(!files.length||busy||preparing||!live())return;
+   if(files.length+queue.length>limit){
+    alert('เลือกได้อีก '+(limit-queue.length)+' รูป กรุณาเลือกใหม่');
+    return;
    }
+   preparing=true;
+   send.disabled=true;
+   const failed=[];
+   try{
+    for(const [i,file] of files.entries()){
+     progress='เตรียมรูป '+(i+1)+' / '+files.length;
+     paint();
+     try{
+      const blob=await psChatPrepareImage(file);
+      if(!live())return;
+      const src=await new Promise((resolve,reject)=>{
+       const r=new FileReader();
+       r.onload=()=>resolve(r.result);
+       r.onerror=()=>reject(r.error);
+       r.readAsDataURL(blob);
+      });
+      if(!live())return;
+      queue.push({blob,src});
+     }catch(e){failed.push((i+1)+'. '+psChatImageError(e));}
+    }
+   }finally{
+    preparing=false;
+    progress='';
+    send.disabled=busy;
+    paint();
+    strip.scrollLeft=strip.scrollWidth;
+   }
+   if(live()&&failed.length)alert('รูปที่เพิ่มไม่ได้\n'+failed.join('\n'));
   };
+  return p;
  }
- picker(album,false);
- picker(camera,true);
+ const library=pick(false), lens=pick(true);
+ function openPicker(capture){
+  if(!live()||busy||preparing)return;
+  if(queue.length>=limit)return alert('ครบ 10 รูปแล้ว แตะ ✕ เพื่อเอารูปออก');
+  hide15();
+  (capture?lens:library).click();
+ }
+ paint();
  send.type='button';
  form.onsubmit=e=>{
   e.preventDefault();
-  if(!draft&&!preparing&&!busy&&input.value.trim())act('send',input.value.trim());
+  if(!queue.length&&!preparing&&!busy&&input.value.trim())act('send',input.value.trim());
  };
  send.onclick=async()=>{
-  hide15();
   if(!live()||busy||preparing||form.style.display==='none')return;
-  if(!draft){
-   if(input.value.trim())act('send',input.value.trim());
+  hide15();
+  const text=input.value.trim();
+  if(!queue.length){
+   if(text)await act('send',text);
    return;
   }
   busy=true;
   ++version;
-  send.disabled=cancel.disabled=album.disabled=camera.disabled=true;
-  status.textContent='กำลังส่งรูป…';
+  const total=queue.length;
+  let phase='upload';
+  send.disabled=input.disabled=smile.disabled=star.disabled=true;
+  const active=()=>live()&&form.style.display!=='none';
   try{
-   const path=psChatImagePath(uid,peer);
-   const up=await client.storage.from('chat-images').upload(path,draft,{
-    contentType:'image/jpeg',upsert:false
-   });
-   if(up.error)throw up.error;
-   if(!live()||form.style.display==='none'){
-    await client.storage.from('chat-images').remove([path]);
-    return;
+   while(queue.length){
+    if(!active())return;
+    const item=queue[0];
+    progress='ส่งรูป '+(total-queue.length+1)+' / '+total;
+    paint();
+    phase='upload';
+    if(!item.path){
+     const path=psChatImagePath(uid,peer);
+     const storage=client.storage.from('chat-images');
+     const up=await storage.upload(path,item.blob,{contentType:'image/jpeg',upsert:false});
+     if(up.error)throw up.error;
+     if(!active()){await storage.remove([path]);return;}
+     item.path=path;
+    }
+    phase='image';
+    if(item.uncertain){
+     const d=await dmAPI('view',peer);
+     if(!active())return;
+     if((d.messages||[]).some(m=>m.img===item.path)){queue.shift();continue;}
+     if(!confirm('ยังยืนยันรูปนี้ไม่ได้ อาจส่งซ้ำได้ ต้องการลองอีกครั้งไหม?'))return;
+    }
+    item.uncertain=true;
+    await dmAPI('send_image',peer,item.path);
+    queue.shift();
    }
-   await dmAPI('send_image',peer,path);
-   clearDraft();
-   if(!live())return;
-   previous='';
-   await refresh();
+   if(text&&active()){
+    phase='text';
+    progress='กำลังส่งข้อความ…';
+    paint();
+    await dmAPI('send',peer,text);
+    input.value='';
+   }
   }catch(e){
-   if(live()&&draft){
-    status.textContent='ตรวจแชทก่อนส่งซ้ำ';
-    alert(psChatImageError(e));
-   }
+   if(live())alert(phase==='text'
+    ?'ส่งรูปแล้ว แต่ยังยืนยันข้อความไม่ได้ เก็บข้อความไว้ให้แล้ว ตรวจแชทก่อนส่งซ้ำ'
+    :'ยืนยันแล้ว '+(total-queue.length)+' / '+total+' รูป เก็บส่วนที่เหลือไว้ในช่องพิมพ์แล้ว ตรวจแชทก่อนลองอีกครั้ง');
   }finally{
    busy=false;
-   send.disabled=cancel.disabled=album.disabled=camera.disabled=false;
+   progress='';
+   send.disabled=input.disabled=smile.disabled=star.disabled=false;
+   paint();
+   if(live()){previous='';await refresh();}
   }
  };
  }
- // End PadShop Chat V13
+ // End PadShop Chat V16
  async function refresh(){
 
  if(!live()||document.hidden)return;
