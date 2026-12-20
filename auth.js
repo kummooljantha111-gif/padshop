@@ -1478,6 +1478,18 @@ opacity:.45;
 #popup #dmPanel .psDraft13 [hidden],#popup #dmPanel .psDraft13[hidden]{display:none!important}
 #popup #dmPanel .psDraft13 img{position:static!important;width:64px!important;height:64px!important;object-fit:contain;border-radius:9px;}
 #popup #dmPanel .psDraft13 span{flex:1;}
+
+#popup #dmPanel .psTray15{flex:0 0 100%;order:-1;min-width:0;background:#faf8ff;border-radius:16px;overflow:hidden}
+#popup #dmPanel .psTray15[hidden]{display:none!important}
+#popup #dmPanel .psTabs15{display:flex;align-items:center;justify-content:space-around}
+#popup #dmPanel .psChatComposer .psTray15 button{flex:auto!important;min-width:0!important;min-height:40px!important;line-height:1.3!important;margin:0!important}
+#popup #dmPanel .psChatComposer .psTabs15 button{font-size:13px!important}
+#popup #dmPanel .psChatComposer .psTabs15 button[aria-pressed=true]{background:#7038c5!important;color:white!important;border-radius:15px!important}
+#popup #dmPanel .psGrid15{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px;padding:5px;max-height:min(25dvh,170px);overflow-y:auto;overscroll-behavior:contain}
+#popup #dmPanel .psGrid15.psWide15{grid-template-columns:repeat(2,minmax(0,1fr))}
+#popup #dmPanel .psChatComposer .psWide15 button{background:white!important;border-radius:12px!important;font-size:15px!important}
+#popup #dmPanel .psChatMessages .bubble.psSticker15{background:transparent!important;color:#5d289d!important;text-align:center;padding:4px!important;font-weight:bold}
+#popup #dmPanel .psSticker15>div{font-size:48px;line-height:1.3}
 `;
 
 document.head.append(theme);
@@ -1487,50 +1499,62 @@ input.placeholder='ข้อความ';
 send.textContent='➤';
 send.setAttribute('aria-label','ส่งข้อความ');
 
-const smile=document.createElement('button');
-smile.type='button';
-smile.textContent='😊';
-smile.setAttribute('aria-label','เพิ่มอีโมจิ');
-
-smile.onclick=()=>{
-if(input.value.length+2<=input.maxLength){
-input.setRangeText(
-'😊',
-input.selectionStart,
-input.selectionEnd,
-'end'
-);
-input.dispatchEvent(
-new Event('input',{bubbles:true})
-);
 }
-input.focus();
-};
-
-form.insertBefore(smile,send);
-
-const star=document.createElement('button');
-star.type='button';
-star.textContent='⭐';
-star.setAttribute('aria-label','เพิ่มดาว');
-
-star.onclick=()=>{
-if(input.value.length+1<=input.maxLength){
-input.setRangeText(
-'⭐',
-input.selectionStart,
-input.selectionEnd,
-'end'
-);
-input.dispatchEvent(
-new Event('input',{bubbles:true})
-);
+// PadShop Chat V15
+const packs=[
+ ['สติกเกอร์','👋 สวัสดีค่ะ','🙏 ขอบคุณค่ะ','🐌 สู้ ๆ นะ','🥰 คิดถึง','👍 ได้เลย','🤣 ฮ่า ๆ','🧡 รักนะ','😴 ฝันดี','🙇 ขอโทษนะ','🎉 ยินดีด้วย','🛍️ สนใจค่ะ','📦 ส่งแล้วค่ะ'],
+ ['ดาวและหัวใจ',...'⭐ 🌟 ✨ 💫 🌠 🌙 ☀️ 🔥 🎉 🎁 🏆 👑 ❤️ 🧡 💛 💚 💙 💜 🩷 🤍 💖 💕 💝 💯'.split(' ')],
+ ['อีโมจิ',...'😊 😍 🥰 😘 😁 😂 🤣 😅 😉 😎 🤗 😇 🥹 😭 😮 😴 🤔 😡 🙏 👍 👏 🤝 🐌 🐶 🐱 🐣 🦋 🌻 🌷 🍊 ☕ 🎶'.split(' ')]
+];
+const tray=dmNode(form,'div','','psTray15');
+form.prepend(tray);
+tray.hidden=true;
+const bar15=dmNode(tray,'div','','psTabs15');
+const grid15=dmNode(tray,'div','','psGrid15');
+function key15(parent,label,fn){
+ const key=dmNode(parent,'button',label);
+ key.type='button';
+ key.onclick=fn;
+ return key;
 }
-input.focus();
-};
-
-form.append(star);
+let page15=-1;
+function hide15(){
+ tray.hidden=true;
+ page15=-1;
+ smile.setAttribute('aria-expanded','false');
+ star.setAttribute('aria-expanded','false');
 }
+function show15(i){
+ if(!live()||busy)return;
+ page15=i;
+ tray.hidden=false;
+ smile.setAttribute('aria-expanded',String(i!==1));
+ star.setAttribute('aria-expanded',String(i===1));
+ tabs15.forEach((t,j)=>t.setAttribute('aria-pressed',String(i===j)));
+ grid15.replaceChildren();
+ grid15.classList.toggle('psWide15',i===0);
+ for(const item of packs[i].slice(1)){
+  key15(grid15,item,()=>{
+   if(!live()||busy)return;
+   const start=input.selectionStart,end=input.selectionEnd;
+   if(input.value.length-end+start+item.length>input.maxLength)return;
+   input.setRangeText(item,start,end,'end');
+   input.dispatchEvent(new Event('input',{bubbles:true}));
+   if(i===0)hide15();
+  });
+ }
+ grid15.scrollTop=0;
+}
+const tabs15=packs.map((p,i)=>key15(bar15,p[0],()=>show15(i)));
+key15(bar15,'✕',hide15).setAttribute('aria-label','ปิดตัวเลือก');
+const smile=key15(form,'😊',()=>page15===0||page15===2?hide15():show15(0));
+const star=key15(form,'⭐',()=>page15===1?hide15():show15(1));
+smile.setAttribute('aria-label','เลือกสติกเกอร์และอีโมจิ');
+star.setAttribute('aria-label','เลือกดาวและหัวใจ');
+input.addEventListener('focus',hide15);
+input.addEventListener('click',hide15);
+form.addEventListener('keydown',e=>{if(e.key==='Escape'&&!tray.hidden){e.preventDefault();hide15();}});
+hide15();
 // End PadShop Messenger Theme
  let busy=false;
  let previous='';
@@ -1551,7 +1575,7 @@ form.append(star);
 
  if(!live())return;
 
- if(op==='send')input.value='';
+ if(op==='send'){input.value='';hide15();}
 
  if(op==='report'){
  alert('บันทึกรายงานแล้ว');
@@ -1619,7 +1643,7 @@ form.append(star);
   if(capture)p.setAttribute('capture','environment');
   p.style.setProperty('display','none','important');
   root.append(p);
-  b.onclick=()=>{if(live()&&!busy)p.click();};
+  b.onclick=()=>{if(live()&&!busy){hide15();p.click();}};
   p.onchange=async()=>{
    const file=p.files?.[0];
    p.value='';
@@ -1662,6 +1686,7 @@ form.append(star);
   if(!draft&&!preparing&&!busy&&input.value.trim())act('send',input.value.trim());
  };
  send.onclick=async()=>{
+  hide15();
   if(!live()||busy||preparing||form.style.display==='none')return;
   if(!draft){
    if(input.value.trim())act('send',input.value.trim());
@@ -1754,6 +1779,13 @@ form.append(star);
  );
 
  if(m.img)psChatShowImage(b,m.img,live,log);
+ else if(packs[0].slice(1).includes(m.body)){
+  b.classList.add('psSticker15');
+  const cut=m.body.indexOf(' ');
+  b.replaceChildren();
+  dmNode(b,'div',m.body.slice(0,cut));
+  dmNode(b,'span',m.body.slice(cut+1));
+ }
 
  });
 
