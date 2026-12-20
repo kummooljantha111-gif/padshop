@@ -276,8 +276,9 @@ queueMicrotask(()=>{
 const ds=document.createElement('style');
 ds.textContent=`
 #feed .padClip :is(.psCleanRail,.rail)>button.dmGold{
-position:absolute!important;
-top:calc(100% + 8px)!important;
+position:relative!important;
+order:1!important;
+top:auto!important;
 left:0!important;
 display:grid!important;
 place-items:center;
@@ -2046,34 +2047,14 @@ const style=document.createElement('style');
 
 style.textContent=`
 
-/* สมาชิก */
-header > .badge{
- width:38px!important;
- height:38px!important;
- padding:0!important;
- border-radius:50%!important;
- background:rgba(0,0,0,.25)!important;
- display:grid!important;
- place-items:center!important;
- font-size:0!important;
- color:white!important;
-}
-
-header > .badge::before{
- content:"";
- width:21px;
- height:21px;
- background:center/contain no-repeat
- url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2'%3E%3Ccircle cx='12' cy='7' r='4'/%3E%3Cpath d='M4 21v-2a8 7 0 0 1 16 0v2'/%3E%3C/svg%3E");
-}
-
 /* ปุ่มเสียง */
 #feed .padClip .sound{
  position:absolute!important;
- top:70px!important;
- right:19px!important;
- width:40px!important;
- height:40px!important;
+ top:auto!important;
+ bottom:12px!important;
+ right:9px!important;
+ width:44px!important;
+ height:44px!important;
  padding:0!important;
  border:0!important;
  border-radius:50%!important;
@@ -2108,12 +2089,12 @@ header > .badge::before{
 }
 
 /* แถบด้านขวา */
-#feed .padClip > div.psCleanRail{
+#feed .padClip > div.psCleanRail:has(>button){
  position:absolute!important;
- top:53%!important;
+ top:auto!important;
  right:7px!important;
- bottom:auto!important;
- transform:translateY(-50%)!important;
+ bottom:64px!important;
+ transform:none!important;
  display:flex!important;
  flex-direction:column!important;
  align-items:center!important;
@@ -2526,30 +2507,6 @@ queueMicrotask(()=>{
  document.head.append(style);
 
  const feed=document.getElementById('feed');
-
- const badge=document.querySelector(
-  'header > .badge'
- );
-
- if(badge){
-
-  function badgeLabel(){
-   badge.setAttribute(
-    'aria-label',
-    badge.textContent.trim()
-   );
-  }
-
-  badgeLabel();
-
-  new MutationObserver(badgeLabel)
-   .observe(badge,{
-    childList:true,
-    characterData:true,
-    subtree:true
-   });
-
- }
 
  if(!feed)return;
 
@@ -3222,10 +3179,10 @@ face.firstElementChild.replaceChildren(img);
   s.textContent=`
 
 #feed .padClip > div:has(>button:nth-of-type(3)){
-  top:62%!important;
-  bottom:auto!important;
-  right:6px!important;
-  transform:translateY(-50%)!important;
+  top:auto!important;
+  bottom:64px!important;
+  right:7px!important;
+  transform:none!important;
   background:none!important;
   box-shadow:none!important;
   gap:6px!important;
@@ -4642,12 +4599,6 @@ buildClip=(row,uid)=>{
     client.auth.onAuthStateChange((event,session)=>{
       const next=session?.user?.id||null;
       if(member!==next){member=next;clearClips();setTimeout(refreshClips,0)}
-      const badge = document.querySelector(".badge");
-      if (badge) {
-        badge.textContent = session ? "สมาชิก" : "เข้าสู่ระบบ";
-        badge.onclick = openProfile;
-        badge.style.cursor = "pointer";
-      }
     });
   } catch {console.warn("PadShop: ยังเชื่อมต่อระบบสมาชิกไม่ได้");}
 })();
