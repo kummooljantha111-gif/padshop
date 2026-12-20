@@ -3214,6 +3214,7 @@ face.firstElementChild.replaceChildren(img);
   document.head.append(s);
 }
 // End Social Style
+  let searchStore,searchShopButton;
   // PadShop Shop
 {
 const profileBefore=openProfile;
@@ -3247,7 +3248,9 @@ document.addEventListener('click',e=>{
     shopButton(el('psState'),card.dataset.creator);
 });
 
-async function store(id){
+searchStore=store;
+searchShopButton=shopButton;
+async function store(id,productId=null){
   const uid=member,own=id===uid;
 
   if(!uid)return loginForm();
@@ -3324,9 +3327,14 @@ queueMicrotask(()=>{
 
    const msg=add('p','กำลังโหลด…');
 
-   const r=await dbp()
-    .select('*')
-    .eq('shop_id',row.id)
+   let query=dbp().select('*').eq('shop_id',row.id);
+   if(productId){
+     query=query.eq('id',productId).eq('active',true);
+     btn('ดูสินค้าทั้งร้าน',()=>{productId=null;page=0;list()});
+     add('strong','สินค้าที่ค้นหา');
+     box.scrollIntoView({block:'start'});
+   }
+   const r=await query
     .order('created_at',{ascending:false})
     .order('id')
     .range(page*6,page*6+6);
@@ -3339,7 +3347,7 @@ queueMicrotask(()=>{
    }
 
    msg.textContent=r.data.length?
-     '':'ยังไม่มีสินค้า';
+     '':productId?'สินค้านี้ไม่พร้อมแสดงแล้ว':'ยังไม่มีสินค้า';
 
    if(own)
      btn('＋ เพิ่มสินค้า',()=>editItem());
@@ -3939,6 +3947,95 @@ if(!root.querySelector('.psArt')){
     return card;
   };
 
+  // PadShop Search
+  async function searchRows(kind,term,page){
+    const start=page*10;
+    if(kind===1){
+      const rows=await dmAPI('inbox');
+      return rows.filter(x=>x.friends&&!x.blocked&&x.other!==member)
+        .map(x=>({id:x.other,name:x.name||label(x.other)}))
+        .filter(x=>x.name.toLowerCase().includes(term.toLowerCase())).slice(start,start+11);
+    }
+    const field=kind===2?'shop_name':'name';
+    const pattern='%'+term.replace(/[\\%_]/g,'\\$&')+'%';
+    let q=kind===0?channels().select('id,name'):
+      kind===2?client.from('ps_shops').select('id,owner_id,shop_name,province').eq('is_open',true):
+      client.from('ps_products').select('id,name,price,stock,s:ps_shops!inner(owner_id,shop_name,is_open)')
+        .eq('active',true).eq('s.is_open',true);
+    return unwrap(await q.ilike(field,pattern).order(field).order('id').range(start,start+10));
+  }
+
+  function openSearch(){
+    if(!member)return loginForm();
+    const uid=member;
+    show(`<section id="psSearch">
+      <h2>ค้นหา</h2>
+      <form role="search"><input type="search" maxlength="80" enterkeyhint="search" aria-label="คำค้น"><button>ค้นหา</button></form>
+      <div class="filters"></div><p role="status"></p><div class="results"></div>
+      <button type="button" class="next" hidden>ดูเพิ่ม</button></section>`);
+    const root=el('psSearch'),get=s=>root.querySelector(s);
+    const input=get('input'),status=get('p'),list=get('.results'),more=get('.next');
+    let kind=0,serial=0,page=0;
+    const live=()=>root.isConnected&&dlg.open&&member===uid;
+    const hints=['ชื่อช่อง','ชื่อเพื่อน','ชื่อร้านค้า','ชื่อสินค้า'];
+    const tabs=['ช่อง','เพื่อน','ร้านค้า','สินค้า'].map((title,i)=>{
+      const b=dmNode(get('.filters'),'button',title);
+      b.type='button';
+      b.onclick=()=>select(i);
+      return b;
+    });
+    function reset(){
+      serial++;page=0;list.replaceChildren();more.hidden=true;
+      status.textContent=kind===1?'ค้นจากเพื่อนในกล่องข้อความของคุณ':'พิมพ์'+hints[kind]+' แล้วกดค้นหา';
+    }
+    function select(i){
+      kind=i;tabs.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
+      input.placeholder=hints[i];reset();
+      if(input.value.trim()||kind===1)run();
+    }
+    function result(x){
+      const b=dmNode(list,'button','','hit');
+      b.type='button';
+      dmNode(b,'strong',kind===2?x.shop_name:x.name);
+      const note=kind===0?'ดูช่อง · '+x.id.slice(0,8):kind===1?'เปิดแชท':
+        kind===2?(x.province||'ดูร้านค้า'):
+        '฿'+Number(x.price).toLocaleString('th-TH')+' · '+x.s.shop_name+(x.stock?'':' · สินค้าหมด');
+      dmNode(b,'small',note);
+      b.onclick=()=>{
+        if(!live())return;
+        if(kind===0){names.set(x.id,x.name);channel(x.id);searchShopButton(el('psState'),x.id)}
+        else if(kind===1)dmOpen(x.id);
+        else if(kind===2)searchStore(x.owner_id);
+        else searchStore(x.s.owner_id,x.id);
+      };
+    }
+    async function run(append=false){
+      if(!live())return;
+      if(!append)reset();
+      const term=input.value.trim();
+      if(!term&&kind!==1){input.focus();return}
+      if(term.includes('*')&&kind!==1){status.textContent='กรุณาตัดเครื่องหมาย * ออกจากคำค้น';return}
+      input.blur();
+      const turn=++serial;
+      more.hidden=true;status.textContent='กำลังค้นหา…';
+      try{
+        const rows=await searchRows(kind,term,page);
+        if(!live()||turn!==serial)return;
+        rows.slice(0,10).forEach(result);
+        page++;more.hidden=rows.length<=10;
+        status.textContent=list.childElementCount?'แสดง '+list.childElementCount+' รายการ':
+          kind===1?'ไม่พบเพื่อนในกล่องข้อความ':'ไม่พบผลลัพธ์ ลองใช้คำสั้นลงหรือเปลี่ยนหมวด';
+      }catch{
+        if(live()&&serial===turn){status.textContent='ค้นหาไม่ได้ ลองกดค้นหาอีกครั้ง';more.hidden=!append}
+      }
+    }
+    get('form').onsubmit=e=>{e.preventDefault();run()};
+    more.onclick=()=>run(true);
+    input.oninput=reset;
+    select(0);input.focus();
+  }
+  document.getElementById('openSearch19').onclick=()=>{if(client)openSearch();else toast('กำลังเชื่อมต่อ กรุณาลองอีกครั้ง')};
+  // End Search
   async function channel(id){
     const viewer=member,own=id===viewer;
     if(!viewer)return loginForm();

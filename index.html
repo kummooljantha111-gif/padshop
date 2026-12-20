@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="th">
 <head>
- <script defer src="./auth.js?v=18"></script>
+ <script defer src="./auth.js?v=19"></script>
  <style>
 /* PadShop V14 */
 #popup #dmPanel .psChatMessages .bubble:has(> img){
@@ -35,7 +35,7 @@ flex-shrink:0;
 #popup #dmPanel .psBar button{
 filter:grayscale(1) brightness(.55) sepia(1) saturate(6) hue-rotate(220deg);
 }
- </style>
+</style>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ปัดช้อป | PadShop</title>
@@ -179,6 +179,22 @@ input{
  z-index:8;
  white-space:nowrap;
 }
+#openSearch19{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#0006;padding:0}
+#popup:has(#psSearch){padding:16px;width:min(94%,430px)}
+#psSearch{max-height:72dvh;overflow:auto;clear:none}
+#popup:has(#psSearch) .close{position:absolute;right:12px;top:10px;z-index:2}
+#psSearch h2{margin:0 0 12px;font-size:22px}
+#psSearch form{display:flex;gap:6px;align-items:center}
+#psSearch input{min-width:0;margin:0;flex:1}
+#psSearch input:focus{outline:2px solid #fa4b42}
+#psSearch .filters{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:14px 0}
+#psSearch .filters button{padding:8px 0;font-size:14px;background:#f4f3f3;color:#483c3a;min-height:44px}
+#psSearch button[aria-pressed=true]{background:#ffe5df;color:#a4281e;font-weight:bold}
+#psSearch p,#psSearch small{color:#685c5a;font-size:14px}
+#psSearch .hit{display:block;text-align:left;color:#241c1b;background:white;width:100%;padding:12px 4px;border-radius:0;border-bottom:1px solid #eee;overflow-wrap:anywhere}
+#psSearch .hit small{display:block;margin-top:4px}
+#psSearch .hit:active{background:#fff3ed}
+#psSearch .next{margin-top:10px;width:100%}
 </style>
 </head>
 <body>
@@ -186,6 +202,7 @@ input{
 <header>
 <div class="logo">🛍️ ปัดช้อป</div>
 
+<button type="button" id="openSearch19" aria-label="ค้นหา"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg></button>
 </header>
 
 <div id="feed"></div>
