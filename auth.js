@@ -406,6 +406,117 @@ function dmBtn(parent,text,action,cls=''){
  return b;
 }
 
+// PadShop Chat V12 — ตัวช่วยส่งและแสดงรูป
+const psImgCache=new Map();
+
+function psChatUuid(){
+ if(window.crypto&&crypto.randomUUID)return crypto.randomUUID();
+ const b=crypto.getRandomValues(new Uint8Array(16));
+ b[6]=(b[6]&15)|64;
+ b[8]=(b[8]&63)|128;
+ const h=[...b].map(x=>x.toString(16).padStart(2,'0')).join('');
+ return h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20);
+}
+
+function psChatImagePath(uid,peer){
+ const me=String(uid).toLowerCase();
+ const ids=[me,String(peer).toLowerCase()].sort();
+ return ids[0]+'/'+ids[1]+'/'+me+'/'+psChatUuid()+'.jpg';
+}
+
+async function psChatPrepareImage(file){
+ if(!/^image\/(jpeg|png|webp)$/.test(file.type))throw new Error('type');
+ if(file.size>30*1024*1024)throw new Error('size');
+ let src;
+ if(window.createImageBitmap){
+  try{src=await createImageBitmap(file);}catch{}
+ }
+ if(!src){
+  const url=URL.createObjectURL(file);
+  try{
+   src=new Image();
+   src.src=url;
+   await src.decode();
+  }finally{URL.revokeObjectURL(url);}
+ }
+ const w0=src.naturalWidth||src.width;
+ const h0=src.naturalHeight||src.height;
+ if(!w0||!h0)throw new Error('type');
+ const k=Math.min(1,1600/Math.max(w0,h0));
+ const c=document.createElement('canvas');
+ c.width=Math.max(1,Math.round(w0*k));
+ c.height=Math.max(1,Math.round(h0*k));
+ const g=c.getContext('2d');
+ g.fillStyle='#fff';
+ g.fillRect(0,0,c.width,c.height);
+ g.drawImage(src,0,0,c.width,c.height);
+ if(src.close)src.close();
+ const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',0.82));
+ if(!blob||blob.size>5*1024*1024)throw new Error('size');
+ return blob;
+}
+
+function psChatImageError(e){
+ const t=String((e&&(e.message||e.error))||e||'').toLowerCase();
+ if(t==='type')return 'ส่งได้เฉพาะรูป JPG, PNG หรือ WEBP';
+ if(t==='size')return 'รูปใหญ่เกินไป ลองเลือกรูปอื่น';
+ if(t.includes('blocked'))return 'ส่งรูปไม่ได้ เพราะการสนทนาถูกระงับ';
+ if(t.includes('row-level')||t.includes('policy')||t.includes('unauthorized')||t.includes('request required')||t.includes('no rows'))
+  return 'ส่งรูปไม่ได้ในตอนนี้ ลองพิมพ์ข้อความหาก่อน 1 ข้อความ หรือรอให้อีกฝ่ายตอบรับ';
+ return 'ส่งรูปไม่สำเร็จ กรุณาลองใหม่';
+}
+
+async function psChatImageUrl(path){
+ const hit=psImgCache.get(path);
+ if(hit&&hit.exp>Date.now()+60000)return hit.url;
+ const r=await client.storage.from('chat-images').createSignedUrl(path,300);
+ if(r.error||!r.data||!r.data.signedUrl)throw (r.error||new Error('url'));
+ psImgCache.set(path,{url:r.data.signedUrl,exp:Date.now()+300000});
+ return r.data.signedUrl;
+}
+
+function psChatViewer(url){
+ const host=document.getElementById('popup')||document.body;
+ const v=document.createElement('div');
+ v.style.cssText='position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.94);display:grid;place-items:center;';
+ const im=new Image();
+ im.alt='รูปภาพ';
+ im.style.cssText='max-width:100%;max-height:100%;object-fit:contain;';
+ im.src=url;
+ const x=document.createElement('button');
+ x.type='button';
+ x.textContent='✕';
+ x.setAttribute('aria-label','ปิดรูป');
+ x.style.cssText='position:absolute;top:max(12px,env(safe-area-inset-top));right:12px;width:44px;height:44px;border:0;border-radius:50%;background:rgba(255,255,255,.22);color:#fff;font-size:22px;';
+ v.onclick=()=>v.remove();
+ x.onclick=e=>{e.stopPropagation();v.remove();};
+ v.append(im,x);
+ host.append(v);
+}
+
+function psChatShowImage(box,path,live,log){
+ box.style.padding='4px';
+ const ph=document.createElement('div');
+ ph.textContent='📷 กำลังโหลดรูป…';
+ ph.style.cssText='min-width:150px;min-height:110px;display:grid;place-items:center;font-size:14px;opacity:.8;';
+ box.append(ph);
+ psChatImageUrl(path).then(url=>{
+  if(!live()||!box.isConnected)return;
+  const im=new Image();
+  im.alt='รูปภาพในแชท';
+  im.style.cssText='display:block;width:240px;max-width:100%;max-height:320px;object-fit:cover;border-radius:18px;cursor:pointer;';
+  im.onload=()=>{
+   if(!live()||!box.isConnected)return;
+   const near=log.scrollHeight-log.scrollTop-log.clientHeight<600;
+   ph.replaceWith(im);
+   if(near)log.scrollTop=log.scrollHeight;
+  };
+  im.onerror=()=>{ph.textContent='โหลดรูปไม่ได้';};
+  im.onclick=()=>psChatViewer(url);
+  im.src=url;
+ }).catch(()=>{ph.textContent='โหลดรูปไม่ได้';});
+}
+
 let dmTurn=0;
 let dmPoll=null;
 
@@ -1143,7 +1254,7 @@ new MutationObserver(tidy)
 
 new MutationObserver(tidy)
 .observe(note,{childList:true});
-// PadShop Chat V11
+// PadShop Chat V11 (V12: เพิ่มส่งรูป ดูได้ที่ psChat* และ V12 camera)
 {
  const face=document.createElement('div');
 
@@ -1451,6 +1562,70 @@ form.append(star);
 
  }
 
+ // PadShop Chat V12 — ปุ่มส่งรูป
+ {
+ const cam=document.createElement('button');
+ cam.type='button';
+ cam.textContent='📷';
+ cam.setAttribute('aria-label','ส่งรูปภาพ');
+ form.insertBefore(cam,input.nextSibling);
+
+ const pick=document.createElement('input');
+ pick.type='file';
+ pick.accept='image/jpeg,image/png,image/webp';
+ pick.style.setProperty('display','none','important');
+ root.append(pick);
+
+ cam.onclick=()=>{if(!busy)pick.click();};
+
+ pick.onchange=async()=>{
+  const file=pick.files&&pick.files[0];
+  pick.value='';
+  if(!file||!live()||busy)return;
+
+  busy=true;
+  ++version;
+  send.disabled=true;
+  cam.disabled=true;
+  cam.textContent='⏳';
+
+  let path='';
+
+  try{
+   const blob=await psChatPrepareImage(file);
+   path=psChatImagePath(uid,peer);
+
+   const up=await client.storage
+    .from('chat-images')
+    .upload(path,blob,{
+     contentType:'image/jpeg',
+     upsert:false
+    });
+   if(up.error)throw up.error;
+
+   await dmAPI('send_image',peer,path);
+   path='';
+
+   if(!live())return;
+   previous='';
+   await refresh();
+  }catch(e){
+   if(path){
+    try{
+     await client.storage.from('chat-images').remove([path]);
+    }catch{}
+   }
+   if(live())alert(psChatImageError(e));
+  }finally{
+   busy=false;
+   send.disabled=false;
+   cam.disabled=false;
+   cam.textContent='📷';
+  }
+ };
+ }
+ // End PadShop Chat V12 camera
+
  form.onsubmit=e=>{
  e.preventDefault();
 
@@ -1507,12 +1682,14 @@ form.append(star);
 
  rows.forEach(m=>{
 
- dmNode(
+ const b=dmNode(
  log,
  'div',
- m.body,
+ m.img?'':m.body,
  m.mine?'bubble mine':'bubble'
  );
+
+ if(m.img)psChatShowImage(b,m.img,live,log);
 
  });
 
