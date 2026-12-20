@@ -1462,6 +1462,22 @@ cursor:pointer;
 opacity:.45;
 }
 
+#popup #dmPanel form.psChatComposer{
+ flex-wrap:wrap!important;gap:2px!important;flex-shrink:0!important;
+ box-sizing:border-box!important;max-width:100%!important;
+}
+#popup #dmPanel .psChatComposer button{
+ margin:0!important;flex:0 0 clamp(35px,10.5vw,46px)!important;min-width:0!important;
+ padding:0!important;font-size:clamp(18px,5.5vw,23px)!important;
+}
+#popup #dmPanel .psChatComposer>input{padding:10px 8px!important;width:0!important;}
+#popup #dmPanel .psDraft13:not([hidden]){
+ display:flex;align-items:center;gap:9px;flex:0 0 100%;padding:6px;
+ box-sizing:border-box;background:#f4efff;color:#5327a2;border-radius:14px;font-size:14px;
+}
+#popup #dmPanel .psDraft13 [hidden],#popup #dmPanel .psDraft13[hidden]{display:none!important}
+#popup #dmPanel .psDraft13 img{position:static!important;width:64px!important;height:64px!important;object-fit:contain;border-radius:9px;}
+#popup #dmPanel .psDraft13 span{flex:1;}
 `;
 
 document.head.append(theme);
@@ -1562,78 +1578,126 @@ form.append(star);
 
  }
 
- // PadShop Chat V12 — ปุ่มส่งรูป
+ // PadShop Chat V13
  {
- const cam=document.createElement('button');
- cam.type='button';
- cam.textContent='📷';
- cam.setAttribute('aria-label','ส่งรูปภาพ');
- form.insertBefore(cam,input.nextSibling);
-
- const pick=document.createElement('input');
- pick.type='file';
- pick.accept='image/jpeg,image/png,image/webp';
- pick.style.setProperty('display','none','important');
- root.append(pick);
-
- cam.onclick=()=>{if(!busy)pick.click();};
-
- pick.onchange=async()=>{
-  const file=pick.files&&pick.files[0];
-  pick.value='';
-  if(!file||!live()||busy)return;
-
+ let draft=null, preparing=false, sequence=0;
+ const panel=document.createElement('div');
+ panel.className='psDraft13';
+ panel.hidden=true;
+ const preview=new Image();
+ preview.alt='รูปที่รอส่ง';
+ const status=document.createElement('span');
+ status.setAttribute('role','status');
+ function button(parent,icon,label){
+  const b=document.createElement('button');
+  b.type='button';
+  b.textContent=icon;
+  b.setAttribute('aria-label',label);
+  parent.append(b);
+  return b;
+ }
+ panel.append(preview,status);
+ const cancel=button(panel,'✕','ยกเลิกรูป');
+ form.prepend(panel);
+ const album=button(form,'🖼️','เลือกจากคลังรูป');
+ const camera=button(form,'📷','ถ่ายรูป');
+ form.append(send);
+ function clearDraft(){
+  sequence++;
+  draft=null;
+  preparing=false;
+  panel.hidden=true;
+  preview.removeAttribute('src');
+  status.textContent='';
+  send.setAttribute('aria-label','ส่งข้อความ');
+ }
+ cancel.onclick=()=>{if(!busy)clearDraft();};
+ function picker(b,capture){
+  const p=document.createElement('input');
+  p.type='file';
+  p.accept=capture?'image/*':'image/jpeg,image/png,image/webp';
+  if(capture)p.setAttribute('capture','environment');
+  p.style.setProperty('display','none','important');
+  root.append(p);
+  b.onclick=()=>{if(live()&&!busy)p.click();};
+  p.onchange=async()=>{
+   const file=p.files?.[0];
+   p.value='';
+   if(!file||busy||!live())return;
+   clearDraft();
+   const ticket=sequence;
+   preparing=true;
+   panel.hidden=false;
+   preview.hidden=true;
+   status.textContent='กำลังเตรียมรูป…';
+   try{
+    const blob=await psChatPrepareImage(file);
+    if(ticket!==sequence||!live())return;
+    const reader=new FileReader();
+    const url=await new Promise((resolve,reject)=>{
+     reader.onload=()=>resolve(reader.result);
+     reader.onerror=()=>reject(reader.error);
+     reader.readAsDataURL(blob);
+    });
+    if(ticket!==sequence||!live())return;
+    preview.src=url;
+    preview.hidden=false;
+    draft=blob;
+    preparing=false;
+    send.setAttribute('aria-label','ส่งรูป');
+    status.textContent='แตะ ➤ เพื่อส่งรูป';
+   }catch(e){
+    if(ticket===sequence&&live()){
+     clearDraft();
+     alert(psChatImageError(e));
+    }
+   }
+  };
+ }
+ picker(album,false);
+ picker(camera,true);
+ send.type='button';
+ form.onsubmit=e=>{
+  e.preventDefault();
+  if(!draft&&!preparing&&!busy&&input.value.trim())act('send',input.value.trim());
+ };
+ send.onclick=async()=>{
+  if(!live()||busy||preparing||form.style.display==='none')return;
+  if(!draft){
+   if(input.value.trim())act('send',input.value.trim());
+   return;
+  }
   busy=true;
   ++version;
-  send.disabled=true;
-  cam.disabled=true;
-  cam.textContent='⏳';
-
-  let path='';
-
+  send.disabled=cancel.disabled=album.disabled=camera.disabled=true;
+  status.textContent='กำลังส่งรูป…';
   try{
-   const blob=await psChatPrepareImage(file);
-   path=psChatImagePath(uid,peer);
-
-   const up=await client.storage
-    .from('chat-images')
-    .upload(path,blob,{
-     contentType:'image/jpeg',
-     upsert:false
-    });
+   const path=psChatImagePath(uid,peer);
+   const up=await client.storage.from('chat-images').upload(path,draft,{
+    contentType:'image/jpeg',upsert:false
+   });
    if(up.error)throw up.error;
-
+   if(!live()||form.style.display==='none'){
+    await client.storage.from('chat-images').remove([path]);
+    return;
+   }
    await dmAPI('send_image',peer,path);
-   path='';
-
+   clearDraft();
    if(!live())return;
    previous='';
    await refresh();
   }catch(e){
-   if(path){
-    try{
-     await client.storage.from('chat-images').remove([path]);
-    }catch{}
+   if(live()&&draft){
+    status.textContent='ตรวจแชทก่อนส่งซ้ำ';
+    alert(psChatImageError(e));
    }
-   if(live())alert(psChatImageError(e));
   }finally{
    busy=false;
-   send.disabled=false;
-   cam.disabled=false;
-   cam.textContent='📷';
+   send.disabled=cancel.disabled=album.disabled=camera.disabled=false;
   }
  };
  }
- // End PadShop Chat V12 camera
-
- form.onsubmit=e=>{
- e.preventDefault();
-
- const text=input.value.trim();
-
- if(text)act('send',text);
- };
-
+ // End PadShop Chat V13
  async function refresh(){
 
  if(!live()||document.hidden)return;
