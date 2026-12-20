@@ -179,6 +179,12 @@ input{
  z-index:8;
  white-space:nowrap;
 }
+/* V20: keep long channel names readable */
+#popup:has(#psChannel){width:min(94%,430px);padding:16px;overflow-anchor:none}
+#popup:has(#psChannel) .close{position:absolute;float:none;right:12px;top:12px;z-index:3;width:44px;height:44px;padding:0}
+#popup #psChannel{overflow-anchor:none;max-height:min(75dvh,calc(100dvh - 72px))!important;overscroll-behavior:contain}
+#popup #psChannel>h2{margin:0 0 10px;font-size:clamp(18px,5.5vw,22px);line-height:1.5;white-space:normal;word-break:normal;overflow-wrap:anywhere;padding:4px 48px 8px 0!important;min-height:44px;background:white;position:sticky;top:-4px;z-index:1}
+@media(max-height:460px){#popup #psChannel>h2{position:static}}
 #openSearch19{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#0006;padding:0}
 #popup:has(#psSearch){padding:16px;width:min(94%,430px)}
 #psSearch{max-height:72dvh;overflow:auto;clear:none}
@@ -298,6 +304,17 @@ function modal(html){
 clearChatViewer();
 content.innerHTML=html;
 if(!popup.open)popup.showModal();
+const channel=content.querySelector('#psChannel');
+if(channel){
+  const resetTop=()=>{
+    if(channel.isConnected && popup.open){
+      popup.scrollTop=0;
+      channel.scrollTop=0;
+    }
+  };
+  resetTop();
+  requestAnimationFrame(resetTop);
+}
 }
 
 function like(i,el){
