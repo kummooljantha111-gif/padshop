@@ -476,8 +476,11 @@ async function psChatImageUrl(path){
 }
 
 function psChatViewer(url){
- const host=document.getElementById('popup')||document.body;
+ const host=document.getElementById('popup');
+ if(!host?.open || !host.querySelector('#dmPanel'))return;
+ host.querySelector('.psChatViewer17')?.remove();
  const v=document.createElement('div');
+ v.className='psChatViewer17';
  v.style.cssText='position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.94);display:grid;place-items:center;';
  const im=new Image();
  im.alt='รูปภาพ';

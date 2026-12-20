@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="th">
 <head>
- <script defer src="./auth.js?v=16"></script>
+ <script defer src="./auth.js?v=17"></script>
  <style>
 /* PadShop V14 */
 #popup #dmPanel .psChatMessages .bubble:has(> img){
@@ -272,7 +272,18 @@ function goHome(){
 feed.scrollTo({top:0,behavior:"smooth"});
 }
 
+function clearChatViewer(){
+ popup.querySelectorAll('.psChatViewer17').forEach(view=>view.remove());
+}
+popup.addEventListener('close',clearChatViewer);
+popup.addEventListener('cancel',event=>{
+ if(popup.querySelector('.psChatViewer17')){
+  event.preventDefault();
+  clearChatViewer();
+ }
+});
 function modal(html){
+clearChatViewer();
 content.innerHTML=html;
 if(!popup.open)popup.showModal();
 }
