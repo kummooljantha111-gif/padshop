@@ -3969,13 +3969,16 @@ if(!root.querySelector('.psArt')){
     if(!member)return loginForm();
     const uid=member;
     show(`<section id="psSearch">
-      <h2>ค้นหา</h2>
-      <form role="search"><input type="search" maxlength="80" enterkeyhint="search" aria-label="คำค้น"><button>ค้นหา</button></form>
+      <form role="search">
+        <button class="go21" type="submit" aria-label="ค้นหาทันที"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg></button>
+        <textarea rows="1" maxlength="80" enterkeyhint="search" aria-label="คำค้น" autocomplete="off"></textarea>
+        <button type="button" class="clear21" aria-label="ล้างคำค้น" hidden>×</button>
+      </form>
       <div class="filters"></div><p role="status"></p><div class="results"></div>
       <button type="button" class="next" hidden>ดูเพิ่ม</button></section>`);
     const root=el('psSearch'),get=s=>root.querySelector(s);
-    const input=get('input'),status=get('p'),list=get('.results'),more=get('.next');
-    let kind=0,serial=0,page=0;
+    const input=get('textarea'),clear=get('.clear21'),status=get('p'),list=get('.results'),more=get('.next');
+    let kind=0,serial=0,page=0,timer,composing=false;
     const live=()=>root.isConnected&&dlg.open&&member===uid;
     const hints=['ชื่อช่อง','ชื่อเพื่อน','ชื่อร้านค้า','ชื่อสินค้า'];
     const tabs=['ช่อง','เพื่อน','ร้านค้า','สินค้า'].map((title,i)=>{
@@ -3985,12 +3988,17 @@ if(!root.querySelector('.psArt')){
       return b;
     });
     function reset(){
+      clearTimeout(timer);
+      clear.hidden=!input.value;
+      input.style.height='auto';
+      input.style.height=Math.min(144,input.scrollHeight)+'px';
+      root.scrollTop=0;
       serial++;page=0;list.replaceChildren();more.hidden=true;
-      status.textContent=kind===1?'ค้นจากเพื่อนในกล่องข้อความของคุณ':'พิมพ์'+hints[kind]+' แล้วกดค้นหา';
+      status.textContent=kind===1?'ค้นจากเพื่อนในกล่องข้อความของคุณ':'';
     }
     function select(i){
       kind=i;tabs.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
-      input.placeholder=hints[i];reset();
+      input.placeholder='ค้นหา'+hints[i];reset();
       if(input.value.trim()||kind===1)run();
     }
     function result(x){
@@ -4009,15 +4017,15 @@ if(!root.querySelector('.psArt')){
         else searchStore(x.s.owner_id,x.id);
       };
     }
-    async function run(append=false){
+    async function run(append=false,automatic=false){
       if(!live())return;
       if(!append)reset();
       const term=input.value.trim();
       if(!term&&kind!==1){input.focus();return}
       if(term.includes('*')&&kind!==1){status.textContent='กรุณาตัดเครื่องหมาย * ออกจากคำค้น';return}
-      input.blur();
+      if(!automatic&&!append)input.blur();
       const turn=++serial;
-      more.hidden=true;status.textContent='กำลังค้นหา…';
+      more.hidden=true;status.textContent='กำลังโหลด…';
       try{
         const rows=await searchRows(kind,term,page);
         if(!live()||turn!==serial)return;
@@ -4026,12 +4034,24 @@ if(!root.querySelector('.psArt')){
         status.textContent=list.childElementCount?'แสดง '+list.childElementCount+' รายการ':
           kind===1?'ไม่พบเพื่อนในกล่องข้อความ':'ไม่พบผลลัพธ์ ลองใช้คำสั้นลงหรือเปลี่ยนหมวด';
       }catch{
-        if(live()&&serial===turn){status.textContent='ค้นหาไม่ได้ ลองกดค้นหาอีกครั้ง';more.hidden=!append}
+        if(live()&&serial===turn){status.textContent='โหลดไม่ได้ ลองแตะแว่นขยายอีกครั้ง';more.hidden=!append}
       }
     }
     get('form').onsubmit=e=>{e.preventDefault();run()};
     more.onclick=()=>run(true);
-    input.oninput=reset;
+    function changed(){
+      input.value.includes('\n') && (input.value=input.value.replace(/\n/g,' '));
+      reset();
+      if(!composing && (input.value.trim()||kind===1))
+        timer=setTimeout(()=>run(false,true),500);
+    }
+    input.oncompositionstart=()=>{composing=true;reset()};
+    input.oncompositionend=()=>{composing=false;changed()};
+    input.oninput=changed;
+    input.onkeydown=e=>{
+      if(e.key==='Enter'&&!e.isComposing&&!composing){e.preventDefault();run()}
+    };
+    clear.onclick=()=>{input.value='';changed();input.focus()};
     select(0);input.focus();
   }
   document.getElementById('openSearch19').onclick=()=>{if(client)openSearch();else toast('กำลังเชื่อมต่อ กรุณาลองอีกครั้ง')};
