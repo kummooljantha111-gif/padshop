@@ -39,6 +39,9 @@ filter:grayscale(1) brightness(.55) sepia(1) saturate(6) hue-rotate(220deg);
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ปัดช้อป | PadShop</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="theme-color" content="#020226">
+<meta name="mobile-web-app-capable" content="yes">
 <style>
 *{box-sizing:border-box}
 body{
@@ -212,6 +215,7 @@ input{
 #psIntro{position:fixed;inset:0;z-index:9999;background:#020226;display:grid;place-items:center;pointer-events:none;animation:psHide .25s 1.6s forwards}
 #psIntro img{width:min(92vw,85dvh,480px);height:auto}
 @keyframes psHide{to{opacity:0;visibility:hidden}}
+@media(display-mode:standalone){#psIntro{display:none}}
 @media(prefers-reduced-motion:reduce){#psIntro{display:none}}
 #draftLab button,.draftLink{display:block;width:100%;margin:10px 0;white-space:normal;overflow-wrap:anywhere;background:#45237c;color:white}
 .draftLink[hidden]{display:none!important}

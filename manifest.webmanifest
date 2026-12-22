@@ -1,0 +1,11 @@
+{
+ "id":"./","name":"PadShop","short_name":"PadShop","lang":"th",
+ "description":"ปัดเพลิน ช้อปสนุก สร้างรายได้",
+ "start_url":"./","scope":"./","display":"standalone",
+ "theme_color":"#020226","background_color":"#020226",
+ "icons":[
+ {"src":"./PadShop-192.png","type":"image/png","sizes":"192x192","purpose":"any"},
+ {"src":"./PadShop-Android-512.png","type":"image/png","sizes":"512x512","purpose":"any"},
+ {"src":"./PadShop-Android-512.png","type":"image/png","sizes":"512x512","purpose":"maskable"}
+ ]
+}
