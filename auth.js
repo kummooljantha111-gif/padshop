@@ -3215,6 +3215,66 @@ face.firstElementChild.replaceChildren(img);
 }
 // End Social Style
   let searchStore,searchShopButton;
+  async function draftShop(uid){
+    const shop=unwrap(await client.from('ps_shops').select('id,owner_id').eq('owner_id',uid).maybeSingle());
+    return shop?.owner_id===uid&&member===uid?shop:null;
+  }
+  async function draftLab(term=''){
+    const uid=member;
+    if(!uid)return;
+    show('<section id="draftLab" style="color:#242130;overflow:auto;max-height:70dvh;overflow-wrap:anywhere"><h3>ทดลองเฉพาะเจ้าของร้าน</h3><p>สินค้าร่าง · ยังไม่เปิดขาย</p><input type="search" aria-label="ค้นหาสินค้าร่าง" placeholder="ค้นหาสินค้าร่าง" maxlength="80"><div aria-live="polite">กำลังโหลด…</div></section>');
+    const root=el('draftLab'),input=root.querySelector('input'),out=root.querySelector('div');
+    const live=()=>root.isConnected&&dlg.open&&member===uid;
+    input.value=term;
+    let shop,turn=0;
+    function preview(p){
+      if(!live())return;
+      ++turn;
+      out.replaceChildren();
+      dmBtn(out,'กลับไปผลค้นหา',()=>load());
+      const img=dmNode(out,'img','');
+      img.hidden=true;img.style.width='100%';
+      client.storage.from('ps-products').download(p.id+'.jpg',{cache:'no-store'}).then(r=>{
+        if(r.error||!live()||!img.isConnected)return;
+        const reader=new FileReader();
+        reader.onload=()=>{if(live()&&img.isConnected){img.src=reader.result;img.hidden=false}};
+        reader.readAsDataURL(r.data);
+      }).catch(()=>{});
+      dmNode(out,'h3',p.name);
+      dmNode(out,'p','฿'+p.price+' · คงเหลือ '+p.stock);
+      dmNode(out,'p',p.description||'');
+      root.scrollTop=0;
+    }
+    async function load(start=0){
+      if(!live()||!shop)return;
+      const n=++turn;
+      if(!start)out.replaceChildren();
+      const state=dmNode(out,'p','กำลังโหลด…');
+      try{
+        let q=client.from('ps_products').select('id,shop_id,active,name,price,stock,description,s:ps_shops!inner(owner_id)')
+          .eq('shop_id',shop.id).eq('s.owner_id',uid).eq('active',false);
+        const t=input.value.trim();
+        if(t.includes('*')){state.textContent='กรุณาตัดเครื่องหมาย * ออกจากคำค้น';return}
+        if(t)q=q.ilike('name','%'+t.replace(/[\\%_]/g,'\\$&')+'%');
+        const rows=unwrap(await q.order('name').order('id').range(start,start+10));
+        if(!live()||turn!==n)return;
+        state.remove();
+        for(const p of rows.slice(0,10)){
+          if(p.shop_id!==shop.id||p.s?.owner_id!==uid||p.active!==false)continue;
+          dmBtn(out,p.name+' · ฿'+p.price,()=>preview(p));
+        }
+        if(!out.childElementCount)dmNode(out,'p','ไม่พบสินค้าร่าง');
+        if(rows.length>10)dmBtn(out,'ดูเพิ่ม',e=>{e.currentTarget.remove();load(start+10)});
+      }catch{if(live()&&turn===n)state.textContent='โหลดไม่ได้ กรุณาลองอีกครั้ง'}
+    }
+    let timer;
+    input.oninput=()=>{++turn;out.replaceChildren();clearTimeout(timer);timer=setTimeout(()=>load(),350)};
+    try{
+      shop=await draftShop(uid);
+      if(!live())return;
+      if(shop)load();else out.textContent='ไม่พบร้านของคุณ';
+    }catch{if(live())out.textContent='ตรวจสอบร้านไม่ได้ กรุณาลองอีกครั้ง'}
+  }
   // PadShop Shop
 {
 const profileBefore=openProfile;
@@ -3349,6 +3409,8 @@ queueMicrotask(()=>{
    msg.textContent=r.data.length?
      '':productId?'สินค้านี้ไม่พร้อมแสดงแล้ว':'ยังไม่มีสินค้า';
 
+   if(own)
+     btn('ทดลองค้นหาสินค้าร่าง',()=>draftLab());
    if(own)
      btn('＋ เพิ่มสินค้า',()=>editItem());
 
@@ -3996,7 +4058,15 @@ if(!root.querySelector('.psArt')){
       serial++;page=0;list.replaceChildren();more.hidden=true;
       status.textContent=kind===1?'ค้นจากเพื่อนในกล่องข้อความของคุณ':'';
     }
+    const lab=dmBtn(root,'ทดลองค้นหาสินค้าร่าง',()=>{if(live())draftLab(input.value)},'draftLink');
+    lab.hidden=true;status.before(lab);
+    let checked=false,owner=false;
     function select(i){
+      lab.hidden=i!==3||!owner;
+      if(i===3&&!checked){
+        checked=true;
+        draftShop(uid).then(s=>{if(live()){owner=!!s;lab.hidden=kind!==3||!owner}}).catch(()=>{checked=false});
+      }
       kind=i;tabs.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
       input.placeholder='ค้นหา'+hints[i];reset();
       if(input.value.trim()||kind===1)run();
@@ -4715,7 +4785,9 @@ buildClip=(row,uid)=>{
     window.profile = openProfile;
     client.auth.onAuthStateChange((event,session)=>{
       const next=session?.user?.id||null;
-      if(member!==next){member=next;clearClips();setTimeout(refreshClips,0)}
+      if(member!==next){
+        if(el('draftLab')||el('psSearch')){dlg.close();(el('draftLab')||el('psSearch'))?.remove()}
+        member=next;clearClips();setTimeout(refreshClips,0)}
     });
   } catch {console.warn("PadShop: ยังเชื่อมต่อระบบสมาชิกไม่ได้");}
 })();

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="th">
 <head>
- <script defer src="./auth.js?v=21"></script>
+ <script defer src="./auth.js?v=22"></script>
  <style>
 /* PadShop V14 */
 #popup #dmPanel .psChatMessages .bubble:has(> img){
@@ -204,11 +204,30 @@ input{
 #psSearch .hit:active{background:#fff3ed}
 #psSearch .next{margin-top:10px;width:100%}
 </style>
+<link rel="icon" href="./PadShop-Android-512.png">
+<link rel="apple-touch-icon" href="./PadShop-Android-512.png">
+<style>
+.logo{display:flex;align-items:center;gap:8px}
+.logo img{border-radius:12px}
+#psIntro{position:fixed;inset:0;z-index:9999;background:#020226;display:grid;place-items:center;pointer-events:none;animation:psHide .25s 1.6s forwards}
+#psIntro img{width:min(92vw,85dvh,480px);height:auto}
+@keyframes psHide{to{opacity:0;visibility:hidden}}
+@media(prefers-reduced-motion:reduce){#psIntro{display:none}}
+#draftLab button,.draftLink{display:block;width:100%;margin:10px 0;white-space:normal;overflow-wrap:anywhere;background:#45237c;color:white}
+.draftLink[hidden]{display:none!important}
+</style>
 </head>
 <body>
+<div id="psIntro" aria-hidden="true"><img src="./PadShop-Logo.png" fetchpriority="high" alt="" onerror="this.parentElement.remove()"></div>
+<script>
+{const intro=document.getElementById('psIntro');
+if(intro){const dismiss=()=>intro.remove();setTimeout(dismiss,1900);
+document.addEventListener('pointerdown',dismiss,{once:true,capture:true});
+document.addEventListener('keydown',dismiss,{once:true});}}
+</script>
 <main>
 <header>
-<div class="logo">🛍️ ปัดช้อป</div>
+<div class="logo"><img src="./PadShop-Android-512.png" width="42" height="42" alt="" onerror="this.hidden=true">ปัดช้อป</div>
 
 <button type="button" id="openSearch19" aria-label="ค้นหา"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg></button>
 </header>
