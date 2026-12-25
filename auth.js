@@ -4844,3 +4844,20 @@ buildClip=(row,uid)=>{
     });
   } catch {console.warn("PadShop: ยังเชื่อมต่อระบบสมาชิกไม่ได้");}
 })();
+// PadShop V28 - Compact Icons
+(() => {
+  const s = document.createElement('style');
+  s.textContent = `
+    #feed .padClip button.dmGold {
+      display: none !important;
+    }
+    #feed .padClip :is(.psCleanRail,.rail) {
+      top: auto !important;
+      bottom: 65px !important;
+      gap: 8px !important;
+      height: auto !important;
+      justify-content: flex-end !important;
+    }
+  `;
+  document.head.appendChild(s);
+})();
