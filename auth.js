@@ -147,6 +147,13 @@ fit();
   // PadShop Chat Button
 
 function dmMount(){
+ const header=document.querySelector('main > header');
+ if(header&&!document.getElementById('psTopChat')){
+  const b=document.createElement('button');b.id='psTopChat';b.type='button';b.setAttribute('aria-label','กล่องข้อความ');
+  b.innerHTML='<svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a9 9 0 0 1-9 9 10 10 0 0 1-4-.8L3 21l1.3-4.8A9 9 0 1 1 21 11.5Z"/><path d="m7 13 4-4 3 3 3-3"/></svg><em hidden></em>';
+  b.onclick=()=>dmOpen();header.append(b);
+ }
+
 
  const cards=document.querySelectorAll(
  '#feed .padClip[data-creator]'
@@ -237,7 +244,7 @@ function dmMount(){
 function dmCounts(total){
 
  document.querySelectorAll(
- '.dmGold em'
+ '.dmGold em,#psTopChat em'
  ).forEach(e=>{
 
  e.hidden=total<=0;
@@ -3967,10 +3974,35 @@ if(!root.querySelector('.psArt')){
   const names=new Map();
   const title=id=>names.get(id)||label(id);
   const clips=id=>client.from('video_posts')
-    .select('id,caption,created_at',{count:'exact'})
+    .select('id,caption,created_at,video_path',{count:'exact'})
     .eq('user_id',id).eq('is_published',true)
     .order('created_at',{ascending:false}).order('id');
 
+  function profileGrid(box){
+    box.style.cssText='display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;width:100%;';
+  }
+  function profileTile(box,r,live){
+    const a=document.createElement('a');
+    a.href=location.pathname+'?clip='+encodeURIComponent(r.id);
+    a.setAttribute('aria-label',r.caption||'ดูคลิป');
+    a.style.cssText='position:relative;display:block;aspect-ratio:3/4;overflow:hidden;background:#252525;color:white;text-decoration:none;border-radius:3px;min-width:0';
+    const v=document.createElement('video');
+    v.muted=true;v.playsInline=true;v.preload='metadata';
+    v.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none';
+    const caption=document.createElement('span');
+    caption.textContent='▶ '+(r.caption||'ดูคลิป');
+    caption.style.cssText='position:absolute;bottom:0;left:0;right:0;padding:6px;background:linear-gradient(transparent,#000c);color:white;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
+    a.append(v,caption);box.append(a);
+    const load=async()=>{try{
+      const signed=unwrap(await videos().createSignedUrl(r.video_path,3600));
+      if(!live()||!a.isConnected)return;
+      v.src=signed.signedUrl+'#t=0.1';
+    }catch{}};
+    if('IntersectionObserver' in window){
+      const observer=new IntersectionObserver(entries=>{if(!a.isConnected||!live()){observer.disconnect();return;}if(entries.some(e=>e.isIntersecting)){observer.disconnect();load();}});
+      observer.observe(a);
+    }else load();
+  }
   openProfile=async function(){
     await account();
     const anchor=el('memberEmail');
@@ -3980,6 +4012,25 @@ if(!root.querySelector('.psArt')){
     button.textContent='ดูช่องของฉันและผู้ติดตาม';
     button.onclick=()=>channel(member);
     anchor.before(button);
+    const root=anchor.closest('section'), uid=member;
+    if(!root)return;
+    const heading=document.createElement('h3');heading.textContent='คลิปของฉัน';
+    const grid=document.createElement('div');profileGrid(grid);
+    const next=document.createElement('button');next.type='button';next.textContent='ดูคลิปเพิ่ม';next.hidden=true;
+    const status=document.createElement('p');
+    root.prepend(heading,grid,status,next);
+    let offset=0;
+    const live=()=>root.isConnected&&dlg.open&&member===uid;
+    async function load(){
+      next.disabled=true;status.textContent='กำลังโหลดคลิป…';
+      try{const result=await clips(uid).range(offset,offset+11);const rows=unwrap(result);
+        if(!live())return;
+        rows.forEach(r=>profileTile(grid,r,live));offset+=rows.length;
+        status.textContent=offset?'':'ยังไม่มีคลิป';next.hidden=offset>=result.count||!rows.length;
+      }catch{if(live()){status.textContent='โหลดคลิปไม่ได้ กรุณาลองใหม่';next.hidden=false;}}
+      finally{next.disabled=false;}
+    }
+    next.onclick=load;load();
   };
 
   buildClip=function(row,uid){
@@ -4126,6 +4177,7 @@ if(!root.querySelector('.psArt')){
   }
   document.getElementById('openSearch19').onclick=()=>{if(client)openSearch();else toast('กำลังเชื่อมต่อ กรุณาลองอีกครั้ง')};
   // End Search
+  window.psOwnChannel=()=>channel(member);
   async function channel(id){
     const viewer=member,own=id===viewer;
     if(!viewer)return loginForm();
@@ -4137,10 +4189,17 @@ if(!root.querySelector('.psArt')){
     const action=el('psAction');
     const status=el('psState');
     const box=el('psVideos');
+    profileGrid(box);
     const more=el('psNext');
     const live=()=>root.isConnected&&dlg.open&&member===viewer;
 
     h.textContent=title(id);
+    const avatar=document.createElement('div');avatar.className='psChannelAvatar';avatar.textContent='♙';h.before(avatar);
+    client.from('profiles').select('avatar_url,display_name').eq('id',id).maybeSingle().then(async ({data})=>{if(!live()||!data)return;if(data.display_name&&!names.has(id))h.textContent=data.display_name;if(data.avatar_url){const res=await client.storage.from('avatars').download(data.avatar_url);if(live()&&res.data){const img=await picture(res.data);if(live())avatar.replaceChildren(img);}}}).catch(()=>{});
+    const actions=document.createElement('div');actions.className='psProfileActions';action.after(actions);
+    const add=(label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;actions.append(b);};
+    if(own){add('แก้ไขโปรไฟล์',()=>openProfile());add('ร้านของฉัน',async()=>{await openProfile();const b=Array.from(dlg.querySelectorAll('button')).find(x=>x.textContent.includes('ร้านของฉัน'));b?.click();});}else add('ส่งข้อความ',()=>dmOpen(id));
+
     root.querySelector('small').textContent=
       'รหัสช่อง '+id.slice(0,8);
 
@@ -4182,20 +4241,7 @@ if(!root.querySelector('.psArt')){
         box.textContent='ยังไม่มีคลิปที่เผยแพร่';
 
       for(const r of rows){
-        const link=document.createElement('a');
-
-        link.href=location.pathname+
-          '?clip='+encodeURIComponent(r.id);
-
-        link.style.cssText='display:block;background:#fff1ed;color:#332520;text-decoration:none;border-radius:14px;margin:10px 0;padding:14px;overflow-wrap:anywhere';
-
-        link.textContent='▶ '+
-          (r.caption||'ดูคลิป').slice(0,90)+
-          ' · '+
-          new Date(r.created_at)
-            .toLocaleDateString('th-TH');
-
-        box.append(link);
+        profileTile(box,r,live);
       }
 
       offset+=rows.length;
@@ -4772,6 +4818,13 @@ buildClip=(row,uid)=>{
   window.addEventListener('pageshow',activeClip);
   window.addEventListener('resize',()=>{activeClip();current?.measure()});
   new MutationObserver(activeClip).observe(dlg,{attributes:true,attributeFilter:['open']});
+
+  const psV25Style=document.createElement('style');psV25Style.textContent=`
+  main>header{gap:8px;padding:12px 10px;background:#111e;justify-content:flex-start}main>header .logo{font-size:19px;color:#ff6536;white-space:nowrap;gap:4px}main>header .logo img{width:26px;height:26px}#openSearch19,#psTopChat{background:none;padding:5px;position:relative;flex:none}#openSearch19{margin-left:auto}#psTopChat em{position:absolute;right:0;top:0;background:#e91c32;color:white;border-radius:20px;font:11px sans-serif;padding:2px 4px;font-style:normal}#psTopChat em[hidden]{display:none}#feed .dmGold{display:none!important}#popup:has(#psChannel){width:100%;max-width:480px;height:100dvh;max-height:100dvh;margin:0 auto;border-radius:0;padding:18px;box-sizing:border-box}#psChannel{max-height:calc(100dvh - 36px)!important;text-align:center}#psChannel h2{padding:0 20px!important;font-size:20px}#psChannel h3{text-align:left}#psChannel .psChannelAvatar{width:76px;height:76px;margin:12px auto;border-radius:50%;background:#ffe4d9;display:grid;place-items:center;overflow:hidden;font-size:30px}#psChannel .psChannelAvatar img{width:100%;height:100%;object-fit:cover} .psProfileActions{display:flex;justify-content:center;gap:8px;margin:10px 0}.psProfileActions button{font-size:13px;padding:9px;background:#eee;color:#222}
+  `;document.head.append(psV25Style);
+  const nav=document.querySelector('main>nav');if(nav){nav.querySelector('button[onclick="showLikes()"]')?.remove();const cart=nav.querySelector('button[onclick="showCart()"]'),plus=nav.querySelector('.plus');if(cart&&plus)nav.insertBefore(cart,plus);}
+  dmMount();
+
   const home=window.goHome;
   window.goHome=()=>{home();refreshClips()};
   try {
@@ -4782,7 +4835,7 @@ buildClip=(row,uid)=>{
         !key?.startsWith("sb_publishable_")) throw new Error("Invalid config");
     const {createClient} = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
     client = createClient(url,key);
-    window.profile = openProfile;
+    window.profile = ()=>member ? window.psOwnChannel() : loginForm();
     client.auth.onAuthStateChange((event,session)=>{
       const next=session?.user?.id||null;
       if(member!==next){
