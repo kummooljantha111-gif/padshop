@@ -4861,3 +4861,50 @@ buildClip=(row,uid)=>{
   `;
   document.head.appendChild(s);
 })();
+// PadShop V29 - Fix Icons
+(() => {
+  const s = document.createElement('style');
+  s.textContent = `
+    #feed .padClip :is(.psCleanRail,.rail)>button.dmGold {
+      display: none !important;
+    }
+    #feed .padClip > div:is(.psCleanRail,.rail):has(>button) {
+      top: auto !important;
+      bottom: 52px !important;
+      right: 7px !important;
+      gap: 3px !important;
+      height: auto !important;
+      transform: none !important;
+      justify-content: flex-end !important;
+    }
+    #feed .padClip > div:is(.psCleanRail,.rail):has(>button)>button {
+      height: 44px !important;
+      min-height: 44px !important;
+      padding: 0 !important;
+    }
+    #feed .padClip .sound {
+      bottom: 4px !important;
+    }
+  `;
+  document.head.appendChild(s);
+
+  function fixIcons() {
+    const feed = document.getElementById('feed');
+    if (!feed) return;
+    const remove = () => {
+      feed.querySelectorAll('.padClip .dmGold')
+        .forEach(b => b.remove());
+    };
+    remove();
+    new MutationObserver(remove).observe(feed, {
+      childList: true,
+      subtree: true
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', fixIcons);
+  } else {
+    fixIcons();
+  }
+})();
